@@ -243,6 +243,10 @@ controller is current. `--keep-models` keeps the model for debugging.
 Every pull request runs five jobs: `lint`, `test`, `migrations`, `lockfile`
 and `audit` (known vulnerabilities in dependencies). All must pass.
 
+Every push to `main` also deploys, to staging and then production on each
+cloud in `.github/deploy-targets.json`. See
+[the deploy runbook](runbooks/deploy.md).
+
 ## How fast it is
 
 Measured on 23 November 2026.

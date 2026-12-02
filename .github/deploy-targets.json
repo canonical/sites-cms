@@ -1,0 +1,9 @@
+{
+  "ps7": {
+    "environments": ["staging"],
+    "runner": [
+      "self-hosted",
+      "self-hosted-linux-amd64-jammy-private-endpoint-medium"
+    ]
+  }
+}

@@ -1,0 +1,220 @@
+name: Pack
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref (branch, tag, or commit SHA) to build"
+        required: true
+        type: string
+      force-charm-rebuild:
+        description: "Bypass the charm cache and force a rebuild"
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      image_url:
+        description: "GHCR image pinned by digest (ghcr.io/<repo>@sha256:...)"
+        value: ${{ jobs.pack-rock.outputs.image_url }}
+      sha:
+        description: "Full commit SHA that was built"
+        value: ${{ jobs.resolve.outputs.sha }}
+
+permissions: {}
+
+jobs:
+  resolve:
+    # Resolves `ref` to one commit so the rock and the charm are always
+    # built from the same commit, even if a branch moves mid-run.
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.parse.outputs.sha }}
+      rock-runner-os: ${{ steps.parse.outputs.rock-runner-os }}
+      charm-runner-os: ${{ steps.parse.outputs.charm-runner-os }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          sparse-checkout: |
+            rockcraft.yaml
+            charm/charmcraft.yaml
+          sparse-checkout-cone-mode: false
+
+      # Each pack job runs on the Ubuntu version of the `base:` it
+      # builds. The rock is packed with --destructive-mode directly on
+      # the runner (no LXD container) to save time, so for it the match
+      # is required; the charm follows the same rule for consistency.
+      - name: Resolve commit and runner OS
+        id: parse
+        run: |
+          set -euo pipefail
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          runner_os() {
+            local version
+            version=$(sed -nE 's/^base:[[:space:]]*ubuntu@([0-9.]+)[[:space:]]*$/\1/p' "$1")
+            if [ -z "$version" ]; then
+              echo "::error file=$1::Could not parse an 'ubuntu@x.y' base from $1" >&2
+              exit 1
+            fi
+            echo "ubuntu-${version}"
+          }
+          # Assigned first: under `set -e` a failing $(...) inside an
+          # echo argument would not stop the script.
+          rock_os=$(runner_os rockcraft.yaml)
+          charm_os=$(runner_os charm/charmcraft.yaml)
+          echo "rock-runner-os=${rock_os}" >> "$GITHUB_OUTPUT"
+          echo "charm-runner-os=${charm_os}" >> "$GITHUB_OUTPUT"
+
+  pack-rock:
+    needs: resolve
+    runs-on: ${{ needs.resolve.outputs.rock-runner-os }}
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image_url: ${{ steps.image-url.outputs.image_url }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+
+      # Tagged with the full SHA: a short SHA grows with the repo, which
+      # would give the same commit a new tag and defeat the check below.
+      - name: Set image tag
+        id: image
+        env:
+          REPOSITORY: ${{ github.repository }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          echo "name=ghcr.io/${REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "tagged=ghcr.io/${REPOSITORY,,}:${SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Check if image already exists in GHCR
+        id: check-image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAGGED: ${{ steps.image.outputs.tagged }}
+        run: |
+          set -e
+          # Preinstalled on GitHub's Ubuntu images; install only if not.
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y skopeo
+          fi
+          if digest=$(skopeo inspect --creds "canonical:${GH_TOKEN}" \
+            --format '{{.Digest}}' "docker://${IMAGE_TAGGED}" 2>/dev/null); then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+            echo "::notice::Image ${IMAGE_TAGGED} already exists in GHCR, skipping rock build."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Rockcraft
+        if: steps.check-image.outputs.exists != 'true'
+        run: sudo snap install rockcraft --classic --channel=latest/stable
+
+      - name: Pack rock
+        if: steps.check-image.outputs.exists != 'true'
+        # --destructive-mode builds directly on the runner instead of
+        # spinning up an LXD container, which removes ~2-3 min of instance
+        run: sudo -E rockcraft pack --destructive-mode -v
+
+      - name: Push rock to GHCR
+        id: push
+        if: steps.check-image.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAGGED: ${{ steps.image.outputs.tagged }}
+        run: |
+          set -euo pipefail
+          skopeo --insecure-policy copy \
+            --digestfile "${RUNNER_TEMP}/rock-digest" \
+            oci-archive:"$(ls ./*.rock)" \
+            docker://"${IMAGE_TAGGED}" \
+            --dest-creds "canonical:${GH_TOKEN}"
+          echo "digest=$(cat "${RUNNER_TEMP}/rock-digest")" >> "$GITHUB_OUTPUT"
+
+      # Deploy by digest, not tag: what was checked or pushed above is
+      # exactly what Juju runs, even if the tag is later pushed again.
+      - name: Set image URL by digest
+        id: image-url
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.name }}
+          DIGEST: ${{ steps.check-image.outputs.digest || steps.push.outputs.digest }}
+        run: |
+          if [[ "$DIGEST" != sha256:* ]]; then
+            echo "::error::No image digest found (got '${DIGEST}')"
+            exit 1
+          fi
+          echo "image_url=${IMAGE_NAME}@${DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "Image: ${IMAGE_NAME}@${DIGEST}"
+
+  pack-charm:
+    needs: resolve
+    runs-on: ${{ needs.resolve.outputs.charm-runner-os }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+
+      - name: Setup Charmcraft
+        run: sudo snap install charmcraft --classic --channel=latest/stable
+
+      - name: Resolve charmcraft version
+        id: charmcraft-version
+        run: echo "version=$(charmcraft version)" >> "$GITHUB_OUTPUT"
+
+      - name: Compute cache week bucket
+        id: week
+        # Belt-and-braces: force a rebuild at least once a week even if
+        # nothing under charm/ changed, so the charm can never drift more
+        # than 7 days from upstream base images.
+        run: echo "value=$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore charm cache
+        id: charm-cache
+        if: inputs.force-charm-rebuild != true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ./charm/*.charm
+          key: charm-${{ steps.charmcraft-version.outputs.version }}-${{ steps.week.outputs.value }}-${{ hashFiles('charm/**', '!charm/*.charm') }}
+
+      - name: Setup LXD
+        if: steps.charm-cache.outputs.cache-hit != 'true'
+        uses: canonical/setup-lxd@8c6a87bfb56aa48f3fb9b830baa18562d8bfd4ee # v1
+
+      - name: Pack charm
+        if: steps.charm-cache.outputs.cache-hit != 'true'
+        working-directory: charm
+        run: charmcraft pack -v
+
+      - name: Save charm cache
+        # Cache-poisoning guard: only cache on a push to main.
+        if: >-
+          steps.charm-cache.outputs.cache-hit != 'true' &&
+          inputs.force-charm-rebuild != true &&
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/main'
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ./charm/*.charm
+          key: charm-${{ steps.charmcraft-version.outputs.version }}-${{ steps.week.outputs.value }}-${{ hashFiles('charm/**', '!charm/*.charm') }}
+
+      - name: Upload charm artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: charm
+          path: ./charm/*.charm
+          if-no-files-found: error
+          # Only needed by the deploy jobs later in the same run.
+          retention-days: 7
