@@ -97,6 +97,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/deploy-target.yaml
+    # Needed for the cloud's environment secrets; see deploy.yaml.
+    secrets: inherit
     with:
       cloud: ${{ inputs.cloud }}
       environment: staging
@@ -111,6 +113,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/deploy-target.yaml
+    # Needed for the cloud's environment secrets; see deploy.yaml.
+    secrets: inherit
     with:
       cloud: ${{ inputs.cloud }}
       environment: production

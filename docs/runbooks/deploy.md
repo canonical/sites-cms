@@ -64,9 +64,9 @@ is already in GHCR, so only the charm is packed again.
    | Secret | `VAULT_APPROLE_SECRET_ID` | Vault AppRole secret ID |
    | Secret | `VAULT_CREDENTIALS_PATH` | path of the JAAS service account in the `secret` KV mount, without the mount or `/data/` |
 
-   Put them on the environment, not the repository. The deploy
-   workflows do not see repository secrets, and the values differ per
-   cloud anyway.
+   Put them on the environment, not the repository: the values differ
+   per cloud, and the check counts a cloud with an empty environment as
+   not set up.
 
 A cloud listed in the file but with an empty environment is skipped, so
 the file can be changed before the environment is ready.

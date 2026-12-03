@@ -168,8 +168,11 @@ jobs:
     permissions:
       contents: read
     # Each cloud's secrets live on a GitHub environment named after the
-    # cloud, which deploy-cloud.yaml selects, so nothing is inherited.
+    # cloud, which the called jobs select. A reusable workflow only sees
+    # secrets its caller passes, environment secrets included, so every
+    # call in the chain (here and in deploy-cloud.yaml) must inherit.
     uses: ./.github/workflows/deploy-cloud.yaml
+    secrets: inherit
     with:
       cloud: ${{ matrix.cloud }}
       production: ${{ matrix.production }}
