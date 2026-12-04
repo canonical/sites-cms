@@ -57,6 +57,103 @@ The Django apps live in `sites_cms/`.
 The blog index is not created by a migration. `make seed` creates it, through
 `blog.models.get_blog_index()`, and so will the WordPress importer.
 
+## The WordPress migration tool
+
+`tools/wordpress_migration/` moves the WordPress blog into the CMS. It is
+an operator tool, not part of the CMS: nothing in `sites_cms/` imports it,
+it has no Django app, settings, migrations or admin screens, and the CMS
+starts and migrates without it. How it behaves, and why, is in
+`openspec/changes/wordpress-blog-import/` (later `openspec/specs/`). The
+production procedure is the
+[WordPress blog migration runbook](runbooks/wordpress-blog-migration.md).
+
+It has three subcommands. Run them from the repository root:
+
+| Command | What it does | Needs |
+|---|---|---|
+| `fetch` | Downloads posts, terms, users, media metadata and the files posts use into a new snapshot folder. `--sample` (about 500 posts covering every kind; rehearsal only, leave it off for the real run), `--ids-file`, `--since DATE` or `--since last` limit the posts; terms are always fetched in full | WordPress credentials. No database |
+| `load` | Loads a snapshot into the CMS. `--dry-run` writes nothing; `--force` applies the newest WordPress version over CMS edits; `--report FILE` writes JSON | The CMS database and media storage. No WordPress |
+| `verify` | Checks the CMS against a snapshot and the legacy IDs websites use. Exits 1 on blockers. `--against-wordpress`, `--export-dir`, `--mapping-out` are for the final run | The CMS database. WordPress only for `--against-wordpress` |
+
+`python -m tools.wordpress_migration <command> --help` lists every option.
+
+`load` and `verify` start Django, so the CMS package goes on `PYTHONPATH`
+and `DJANGO_SETTINGS_MODULE` names the target's settings. Run the tool from
+the **same code revision and `uv.lock`** as the CMS it writes to, because it
+writes through the CMS models:
+
+```bash
+PYTHONPATH=sites_cms DJANGO_SETTINGS_MODULE=sites_cms.settings.production \
+  uv run --group wordpress-migration python -m tools.wordpress_migration load
+```
+
+Its dependencies are in the `wordpress-migration` dependency group, which
+is not installed by default and is not in `requirements.txt`. `uv run
+--group wordpress-migration` installs it; the Make targets below do that.
+
+### Local Make targets
+
+| Command | What it does |
+|---|---|
+| `make wp-fetch ARGS="--sample"` | `fetch`, with any options in `ARGS` |
+| `make wp-load ARGS="--dry-run"` | `load` of the newest snapshot, report in `.wordpress-snapshot/load-report.json` |
+| `make wp-verify` | `verify` of the newest snapshot, report in `.wordpress-snapshot/verify-report.json` |
+| `make wp-sample` | Fetch the sample, load it, verify it |
+
+### WordPress credentials
+
+Only `fetch` and `verify --against-wordpress` read them, from the
+environment or from `.wordpress-migration.env` (`--env-file` names another
+file). Copy `tools/wordpress_migration/job.env.example` to
+`.wordpress-migration.env` and fill it in:
+
+| Variable | Meaning |
+|---|---|
+| `WORDPRESS_API_URL` | Optional. Default `https://admin.insights.ubuntu.com/wp-json/wp/v2` |
+| `WORDPRESS_USERNAME` | The WordPress account |
+| `WORDPRESS_APPLICATION_PASSWORD` | An application password for it. Write it unquoted; WordPress accepts it with or without its spaces |
+
+Keep them out of `.env`: the Makefile exports `.env` to every command, and
+the CMS never needs them. They are not Django settings.
+
+### Snapshots and exports are private
+
+A snapshot holds drafts, private posts and authors' emails. Snapshots go
+in `.wordpress-snapshot/`, local exports in `.wordpress-export/`, and
+credentials in `.wordpress-migration.env`; all three are git-ignored.
+Delete local snapshots when you are done. The final operator export and
+consumer mapping are kept elsewhere, as the runbook describes, never in
+the repository or the scratch folder.
+
+### Rehearse locally
+
+```bash
+make wp-sample
+```
+
+The first run fetches the sample from WordPress (slow), then loads and
+verifies it. To change the importer and try again without fetching, start
+from an empty database and load the same snapshot:
+
+```bash
+docker compose down -v      # deletes the local database
+make db
+uv run python sites_cms/manage.py migrate
+uv run python sites_cms/manage.py create_local_admin
+make wp-load
+make wp-verify
+```
+
+Skip `make seed` for a rehearsal: its sample terms are matched by slug,
+which is a useful test but not a clean one. A second `make wp-load` should
+report no created or updated objects.
+
+The load report's `html_reasons` counts why nodes became HTML blocks. Use
+it to tune `HARMLESS_CLASSES` and `HARMLESS_STYLES` in `convert.py`.
+
+The tool's tests are in `tools/wordpress_migration/tests/` and run with
+`make test`. They use a fake WordPress and never touch the network.
+
 ## Versions
 
 | | Version | Notes |
