@@ -71,7 +71,7 @@ It has three subcommands. Run them from the repository root:
 
 | Command | What it does | Needs |
 |---|---|---|
-| `fetch` | Downloads posts, terms, users, media metadata and the files posts use into a new snapshot folder. `--sample` (about 500 posts covering every kind), `--ids-file`, `--since DATE` or `--since last` limit the posts; terms are always fetched in full | WordPress credentials. No database |
+| `fetch` | Downloads posts, terms, users, media metadata and the files posts use into a new snapshot folder. `--sample` (about 500 posts covering every kind; rehearsal only, leave it off for the real run), `--ids-file`, `--since DATE` or `--since last` limit the posts; terms are always fetched in full | WordPress credentials. No database |
 | `load` | Loads a snapshot into the CMS. `--dry-run` writes nothing; `--force` applies the newest WordPress version over CMS edits; `--report FILE` writes JSON | The CMS database and media storage. No WordPress |
 | `verify` | Checks the CMS against a snapshot and the legacy IDs websites use. Exits 1 on blockers. `--against-wordpress`, `--export-dir`, `--mapping-out` are for the final run | The CMS database. WordPress only for `--against-wordpress` |
 
