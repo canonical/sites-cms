@@ -39,6 +39,29 @@ Select **+** in the body to add a block. There are three kinds.
 | Table | A simple table of text. You can mark the first row or column as headings |
 | HTML (advanced) | Content that rich text cannot hold: code blocks, buttons, and older posts brought over from WordPress. What you type is published exactly as written, so a mistake can break the page. Ask the web team if you are not sure |
 
+## Posts brought over from WordPress
+
+Blog posts from WordPress are imported as ordinary posts. You can edit them
+like any other. A few things look different:
+
+- **Drafts that were held back.** A post that was published in WordPress
+  can arrive as a draft when it needs a person to look at it: it has no
+  site category, no title (it is called "Untitled (WP 1234)"), it was
+  password protected, or part of it could not be brought over safely. A
+  note in the body marks content that was left out. The web team has a
+  list of these posts and why each was held.
+- **Private WordPress posts are drafts here.** The CMS has no "visible to
+  signed-in users" state.
+- **HTML blocks.** Parts of older posts that rich text cannot hold, such
+  as buttons, centred images and code, are in HTML blocks.
+- **Only site categories.** Old WordPress categories such as Webinars or
+  Events were not brought over; those posts are ordinary articles.
+- **Until the switch-over,** the import is repeated to pick up changes made
+  in WordPress. If you change an imported post here, a newer WordPress
+  version does not overwrite your change; the web team is told instead.
+  If the post is trashed or made private in WordPress, it is taken off the
+  site here too, but your changes are kept.
+
 ## Finding posts
 
 **Blog posts** lists every post with its status, author and the date it was
