@@ -14,8 +14,6 @@ on:
   push:
     branches:
       - main
-      # TEMPORARY: test deploys from this branch (staging only). Remove before merge.
-      - ci-cd
   workflow_dispatch:
     inputs:
       branch:
