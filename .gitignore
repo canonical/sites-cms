@@ -9,3 +9,8 @@ htmlcov/
 media/
 static-collected/
 .DS_Store
+# WordPress migration: snapshots and exports hold drafts, private posts and
+# author emails; the env file holds WordPress credentials.
+.wordpress-snapshot/
+.wordpress-export/
+.wordpress-migration.env
