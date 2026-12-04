@@ -22,14 +22,20 @@ dev = [
     "ruff>=0.17,<0.18",
     "pip-audit>=2.9",
 ]
+# The WordPress migration tool in tools/wordpress_migration/. Not installed
+# by default and not part of requirements.txt: the CMS does not need it.
+wordpress-migration = [
+    "beautifulsoup4>=4.12,<5",
+    "requests>=2.32,<3",
+]
 
 [tool.uv]
 package = false
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "sites_cms.settings.test"
-pythonpath = ["sites_cms"]
-testpaths = ["sites_cms"]
+pythonpath = ["sites_cms", "."]
+testpaths = ["sites_cms", "tools"]
 python_files = ["test_*.py"]
 addopts = "--strict-markers"
 # Our own code must not use anything Django or Wagtail has deprecated.
@@ -39,21 +45,23 @@ filterwarnings = [
     "error::DeprecationWarning:assets",
     "error::DeprecationWarning:blog",
     "error::DeprecationWarning:core",
+    "error::DeprecationWarning:tools",
     "error::PendingDeprecationWarning:sites_cms",
     "error::PendingDeprecationWarning:accounts",
     "error::PendingDeprecationWarning:assets",
     "error::PendingDeprecationWarning:blog",
     "error::PendingDeprecationWarning:core",
+    "error::PendingDeprecationWarning:tools",
 ]
 
 [tool.coverage.run]
-source = ["sites_cms"]
+source = ["sites_cms", "tools"]
 omit = ["*/migrations/*", "*/tests/*"]
 
 [tool.ruff]
 line-length = 79
 target-version = "py312"
-src = ["sites_cms"]
+src = ["sites_cms", "."]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "DJ"]
