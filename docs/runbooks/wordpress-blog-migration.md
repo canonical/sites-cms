@@ -28,11 +28,42 @@ open; it changes where these lines are typed, not what they are.
 
 | Check | Why |
 |---|---|
-| Object storage for uploads (task A4) is live | Imported images and documents are written through the CMS's default storage. Files written to a unit's disk would be lost |
+| Object storage for uploads (task A4) is live | The database stores only a file's path, so the bytes must live somewhere that survives a redeploy. On a unit's local disk they do not: the database would keep paths to missing files |
 | A database role for the job | It needs to write CMS tables, as the web role does, and to create and own the `wordpress_migration` schema. The web role needs no access to that schema |
 | WordPress credentials | An application password for a WordPress administrator, given only to the job: in its environment or in a `.wordpress-migration.env` readable only by the operator. Never to the web service |
 | A private working folder | For snapshots (`--out`, default `.wordpress-snapshot/`). It holds drafts, private posts and authors' emails. Readable only by the operator, on encrypted storage, and not backed up with general files |
 | A retained-export location | Access-controlled, outside the CMS and outside the working folder. Agree its **owner** and **retention period** before the final run: it holds private posts and emails |
+
+## What lives where
+
+The database stores paths and text, never file bytes. That is why a backup
+is always the database **and** the media together.
+
+| Copy | Where | Kept until |
+|---|---|---|
+| WordPress uploads, the source | `…/wp-content/uploads/…` on WordPress | WordPress is retired |
+| Snapshot: the data and copies of the files posts use | The `--out` folder, default `.wordpress-snapshot/<time>-<mode>/`. Private and git-ignored | Sign-off, then delete it |
+| CMS files | Django's default storage: the object storage from task A4, locally `media/original_images/` and `media/documents/` | As long as the content |
+| CMS content | PostgreSQL: `blog_*`, `assets_*` and Wagtail's tables | As long as the content |
+| Job records | PostgreSQL schema `wordpress_migration` | Until the rollback window ends |
+| Operator archive and consumer mapping | The retained location given to `--export-dir` and `--mapping-out` | Its agreed retention period |
+
+### The job schema, start to finish
+
+- The first real `load` creates it. `migrate`, `--dry-run` and `verify`
+  never do.
+- It holds one row per WordPress object: the original JSON, the newest
+  and the last applied version, and the CMS object it became. Nothing in
+  the CMS reads it, and the web role has no access. A crash cannot leave a
+  page and its marker disagreeing, because both commit together.
+- Back it up with the database during catch-up: it is the record of what
+  was applied where.
+- `verify --export-dir` copies it into the operator archive, which then
+  stands alone.
+- After the rollback window it can be dropped
+  (`DROP SCHEMA wordpress_migration CASCADE`) with no effect on content or
+  websites. Dropping it is final: a later load would not resume, and the
+  archive becomes the only record.
 
 ## 1. Rehearse on staging
 
