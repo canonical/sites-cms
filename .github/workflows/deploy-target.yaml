@@ -1,0 +1,83 @@
+name: Deploy to one environment
+
+# Called by deploy-cloud.yaml for staging, then production. Runs on the
+# cloud's self-hosted runner (its Vault and Juju controller are only
+# reachable from there) and reads the cloud's settings from the GitHub
+# environment named after the cloud.
+on:
+  workflow_call:
+    inputs:
+      cloud:
+        description: "Cloud name, also the GitHub environment name"
+        required: true
+        type: string
+      environment:
+        description: "staging or production"
+        required: true
+        type: string
+      image-url:
+        description: "Rock image to deploy"
+        required: true
+        type: string
+      runner:
+        description: "JSON list of runner labels for this cloud"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ${{ fromJSON(inputs.runner) }}
+    environment: ${{ inputs.cloud }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      # Only for the local action below; the charm comes from the pack
+      # job's artifact and the image from GHCR.
+      - name: Checkout deploy action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      # Picked in a step, not with `a && b || c`, which would silently
+      # fall back to the staging model if the production one were empty.
+      - name: Select Juju model
+        id: model
+        env:
+          CLOUD: ${{ inputs.cloud }}
+          ENVIRONMENT: ${{ inputs.environment }}
+          STAGING_MODEL: ${{ vars.JUJU_MODEL_STAGING }}
+          PRODUCTION_MODEL: ${{ vars.JUJU_MODEL_PRODUCTION }}
+        run: |
+          case "$ENVIRONMENT" in
+            staging) model=$STAGING_MODEL ;;
+            production) model=$PRODUCTION_MODEL ;;
+            *)
+              echo "::error::Unknown environment '$ENVIRONMENT'"
+              exit 1
+              ;;
+          esac
+          if [ -z "$model" ]; then
+            echo "::error::JUJU_MODEL_${ENVIRONMENT^^} is not set on" \
+              "GitHub environment '$CLOUD'"
+            exit 1
+          fi
+          echo "Deploying to model $model"
+          echo "name=$model" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to ${{ inputs.cloud }} ${{ inputs.environment }}
+        uses: ./.github/actions/deploy-juju
+        with:
+          image-url: ${{ inputs.image-url }}
+          app-name: ${{ vars.JUJU_APP_NAME || 'sites-cms' }}
+          charm-artifact: charm
+          controller-name: ${{ vars.JUJU_CONTROLLER_NAME }}
+          controller-address: ${{ vars.JUJU_CONTROLLER_ADDRESS }}
+          model-name: ${{ steps.model.outputs.name }}
+          vault-addr: ${{ vars.VAULT_ADDR }}
+          vault-role-id: ${{ secrets.VAULT_APPROLE_ROLE_ID }}
+          vault-secret-id: ${{ secrets.VAULT_APPROLE_SECRET_ID }}
+          vault-credentials-path: ${{ secrets.VAULT_CREDENTIALS_PATH }}

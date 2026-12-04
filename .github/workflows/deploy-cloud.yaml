@@ -1,0 +1,122 @@
+name: Deploy to one cloud
+
+# Called by deploy.yaml once per cloud. Deploys to staging and then,
+# only if staging succeeded, to production. The Juju controller and
+# Vault settings are per cloud and shared by both environments, so they
+# live on one GitHub environment named after the cloud (e.g. "ps7").
+# Only the Juju model differs between staging and production.
+on:
+  workflow_call:
+    inputs:
+      cloud:
+        description: "Cloud name, also the GitHub environment name"
+        required: true
+        type: string
+      production:
+        description: "Deploy to production after staging succeeds"
+        required: false
+        type: boolean
+        default: false
+      image-url:
+        description: "Rock image to deploy"
+        required: true
+        type: string
+      runner:
+        description: "JSON list of runner labels for this cloud"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  # Runs on a GitHub-hosted runner: it only reads the environment, so it
+  # does not need to queue for the cloud's self-hosted runner.
+  check-config:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.cloud }}
+    permissions: {}
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      # Not configured at all: the cloud is listed but not set up yet,
+      # so skip it with a warning. Partly configured: a mistake, fail.
+      - name: Check ${{ inputs.cloud }} has its variables and secrets
+        id: check
+        env:
+          CLOUD: ${{ inputs.cloud }}
+          PRODUCTION: ${{ inputs.production }}
+          JUJU_CONTROLLER_NAME: ${{ vars.JUJU_CONTROLLER_NAME }}
+          JUJU_CONTROLLER_ADDRESS: ${{ vars.JUJU_CONTROLLER_ADDRESS }}
+          JUJU_MODEL_STAGING: ${{ vars.JUJU_MODEL_STAGING }}
+          JUJU_MODEL_PRODUCTION: ${{ vars.JUJU_MODEL_PRODUCTION }}
+          VAULT_ADDR: ${{ vars.VAULT_ADDR }}
+          VAULT_APPROLE_ROLE_ID: ${{ secrets.VAULT_APPROLE_ROLE_ID }}
+          VAULT_APPROLE_SECRET_ID: ${{ secrets.VAULT_APPROLE_SECRET_ID }}
+          VAULT_CREDENTIALS_PATH: ${{ secrets.VAULT_CREDENTIALS_PATH }}
+        run: |
+          variables=(JUJU_CONTROLLER_NAME JUJU_CONTROLLER_ADDRESS
+            VAULT_ADDR JUJU_MODEL_STAGING)
+          if [ "$PRODUCTION" = "true" ]; then
+            variables+=(JUJU_MODEL_PRODUCTION)
+          fi
+          secrets=(VAULT_APPROLE_ROLE_ID VAULT_APPROLE_SECRET_ID
+            VAULT_CREDENTIALS_PATH)
+
+          missing_vars=() missing_secrets=()
+          for name in "${variables[@]}"; do
+            [ -n "${!name}" ] || missing_vars+=("$name")
+          done
+          for name in "${secrets[@]}"; do
+            [ -n "${!name}" ] || missing_secrets+=("$name")
+          done
+          missing=$(( ${#missing_vars[@]} + ${#missing_secrets[@]} ))
+          total=$(( ${#variables[@]} + ${#secrets[@]} ))
+          where="Settings > Environments > $CLOUD"
+
+          if [ "$missing" -eq 0 ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ "$missing" -eq "$total" ]; then
+            msg="GitHub environment '$CLOUD' has no deploy variables or"
+            msg+=" secrets, so $CLOUD was skipped. To deploy there, add"
+            msg+=" variables ${variables[*]} and secrets ${secrets[*]}"
+            msg+=" in $where."
+            echo "::warning title=Skipped $CLOUD::$msg"
+            printf '### Skipped %s\n%s\n' "$CLOUD" "$msg" \
+              >> "$GITHUB_STEP_SUMMARY"
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error title=$CLOUD misconfigured::GitHub environment" \
+              "'$CLOUD' is missing variables: ${missing_vars[*]:-none};" \
+              "secrets: ${missing_secrets[*]:-none}. Add them in $where."
+            exit 1
+          fi
+
+  staging:
+    needs: check-config
+    if: needs.check-config.outputs.configured == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-target.yaml
+    # Needed for the cloud's environment secrets; see deploy.yaml.
+    secrets: inherit
+    with:
+      cloud: ${{ inputs.cloud }}
+      environment: staging
+      image-url: ${{ inputs.image-url }}
+      runner: ${{ inputs.runner }}
+
+  # Runs only when staging succeeded: a failed or skipped staging job
+  # skips this one.
+  production:
+    needs: staging
+    if: inputs.production
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-target.yaml
+    # Needed for the cloud's environment secrets; see deploy.yaml.
+    secrets: inherit
+    with:
+      cloud: ${{ inputs.cloud }}
+      environment: production
+      image-url: ${{ inputs.image-url }}
+      runner: ${{ inputs.runner }}
