@@ -1,0 +1,1172 @@
+{
+  "paths": {
+    "/api/v3/blog/posts/": {
+      "get": {
+        "operationId": "blog_posts",
+        "summary": "List Posts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Category slugs",
+              "title": "Category"
+            },
+            "required": false,
+            "description": "Category slugs"
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tag slugs",
+              "title": "Tag"
+            },
+            "required": false,
+            "description": "Tag slugs"
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Group slugs",
+              "title": "Group"
+            },
+            "required": false,
+            "description": "Group slugs"
+          },
+          {
+            "in": "query",
+            "name": "tag_exclude",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave out posts with any of these tag slugs",
+              "title": "Tag Exclude"
+            },
+            "required": false,
+            "description": "Leave out posts with any of these tag slugs"
+          },
+          {
+            "in": "query",
+            "name": "author",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Author slug",
+              "title": "Author"
+            },
+            "required": false,
+            "description": "Author slug"
+          },
+          {
+            "in": "query",
+            "name": "featured",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Featured"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "exclude",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "integer"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave out these post IDs",
+              "title": "Exclude"
+            },
+            "required": false,
+            "description": "Leave out these post IDs"
+          },
+          {
+            "in": "query",
+            "name": "after",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Published on or after this UTC date",
+              "title": "After"
+            },
+            "required": false,
+            "description": "Published on or after this UTC date"
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Published before this UTC date",
+              "title": "Before"
+            },
+            "required": false,
+            "description": "Published before this UTC date"
+          },
+          {
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "body",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Include"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedPostOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Posts, newest first. `include=body` adds each post's body.",
+        "tags": [
+          "blog"
+        ],
+        "security": [
+          {
+            "AllowAnonymous": []
+          }
+        ]
+      }
+    },
+    "/api/v3/blog/posts/{slug}/": {
+      "get": {
+        "operationId": "blog_post",
+        "summary": "Get Post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Category slugs",
+              "title": "Category"
+            },
+            "required": false,
+            "description": "Category slugs"
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tag slugs",
+              "title": "Tag"
+            },
+            "required": false,
+            "description": "Tag slugs"
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Group slugs",
+              "title": "Group"
+            },
+            "required": false,
+            "description": "Group slugs"
+          },
+          {
+            "in": "query",
+            "name": "tag_exclude",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave out posts with any of these tag slugs",
+              "title": "Tag Exclude"
+            },
+            "required": false,
+            "description": "Leave out posts with any of these tag slugs"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "One post. Scope filters bound it: a post outside them is not found.",
+        "tags": [
+          "blog"
+        ],
+        "security": [
+          {
+            "AllowAnonymous": []
+          }
+        ]
+      }
+    },
+    "/api/v3/blog/posts/{slug}/related/": {
+      "get": {
+        "operationId": "blog_related_posts",
+        "summary": "List Related Posts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Category slugs",
+              "title": "Category"
+            },
+            "required": false,
+            "description": "Category slugs"
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tag slugs",
+              "title": "Tag"
+            },
+            "required": false,
+            "description": "Tag slugs"
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Group slugs",
+              "title": "Group"
+            },
+            "required": false,
+            "description": "Group slugs"
+          },
+          {
+            "in": "query",
+            "name": "tag_exclude",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave out posts with any of these tag slugs",
+              "title": "Tag Exclude"
+            },
+            "required": false,
+            "description": "Leave out posts with any of these tag slugs"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 4,
+              "maximum": 10,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PostOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Posts sharing the most tags with this one, newest first on a tie.",
+        "tags": [
+          "blog"
+        ],
+        "security": [
+          {
+            "AllowAnonymous": []
+          }
+        ]
+      }
+    },
+    "/api/v3/blog/sitemap/": {
+      "get": {
+        "operationId": "blog_sitemap",
+        "summary": "Sitemap",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Category slugs",
+              "title": "Category"
+            },
+            "required": false,
+            "description": "Category slugs"
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Tag slugs",
+              "title": "Tag"
+            },
+            "required": false,
+            "description": "Tag slugs"
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Group slugs",
+              "title": "Group"
+            },
+            "required": false,
+            "description": "Group slugs"
+          },
+          {
+            "in": "query",
+            "name": "tag_exclude",
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Leave out posts with any of these tag slugs",
+              "title": "Tag Exclude"
+            },
+            "required": false,
+            "description": "Leave out posts with any of these tag slugs"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SitemapEntryOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Every matching post's slug and last publication, unpaginated.",
+        "tags": [
+          "blog"
+        ],
+        "security": [
+          {
+            "AllowAnonymous": []
+          }
+        ]
+      }
+    },
+    "/api/v3/blog/categories/{slug}/": {
+      "get": {
+        "operationId": "blog_category",
+        "summary": "Get Category",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "blog"
+        ],
+        "security": [
+          {
+            "AllowAnonymous": []
+          }
+        ]
+      }
+    },
+    "/api/v3/blog/groups/{slug}/": {
+      "get": {
+        "operationId": "blog_group",
+        "summary": "Get Group",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "blog"
+        ],
+        "security": [
+          {
+            "AllowAnonymous": []
+          }
+        ]
+      }
+    },
+    "/api/v3/blog/tags/{slug}/": {
+      "get": {
+        "operationId": "blog_tag",
+        "summary": "Get Tag",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermDetailOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "blog"
+        ],
+        "security": [
+          {
+            "AllowAnonymous": []
+          }
+        ]
+      }
+    },
+    "/api/v3/blog/authors/{slug}/": {
+      "get": {
+        "operationId": "blog_author",
+        "summary": "Get Author",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorOut"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "blog"
+        ],
+        "security": [
+          {
+            "AllowAnonymous": []
+          }
+        ]
+      }
+    }
+  },
+  "schemas": {
+    "AuthorOut": {
+      "properties": {
+        "slug": {
+          "title": "Slug",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "job_title": {
+          "title": "Job Title",
+          "type": "string"
+        },
+        "bio": {
+          "title": "Bio",
+          "type": "string"
+        },
+        "photo": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/ImageOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "job_title",
+        "bio",
+        "photo"
+      ],
+      "title": "AuthorOut",
+      "type": "object"
+    },
+    "GroupDetailOut": {
+      "properties": {
+        "slug": {
+          "title": "Slug",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The parent group's slug",
+          "title": "Parent"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "description",
+        "parent"
+      ],
+      "title": "GroupDetailOut",
+      "type": "object"
+    },
+    "ImageOut": {
+      "description": "The original file. Websites choose their own sizes.",
+      "properties": {
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "alt": {
+          "title": "Alt",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "width",
+        "height",
+        "alt"
+      ],
+      "title": "ImageOut",
+      "type": "object"
+    },
+    "PagedPostOut": {
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/components/schemas/PostOut"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "items",
+        "count"
+      ],
+      "title": "PagedPostOut",
+      "type": "object"
+    },
+    "PostDetailOut": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "slug": {
+          "title": "Slug",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "excerpt": {
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "publish_date": {
+          "format": "date-time",
+          "title": "Publish Date",
+          "type": "string"
+        },
+        "updated_at": {
+          "description": "When the post was last published",
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "featured": {
+          "title": "Featured",
+          "type": "boolean"
+        },
+        "author": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/AuthorOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "featured_image": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/ImageOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "categories": {
+          "items": {
+            "$ref": "#/components/schemas/TermOut"
+          },
+          "title": "Categories",
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/components/schemas/TermOut"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "$ref": "#/components/schemas/TermOut"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "body_html": {
+          "title": "Body Html",
+          "type": "string"
+        },
+        "seo_title": {
+          "title": "Seo Title",
+          "type": "string"
+        },
+        "search_description": {
+          "title": "Search Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "excerpt",
+        "publish_date",
+        "updated_at",
+        "featured",
+        "author",
+        "featured_image",
+        "categories",
+        "groups",
+        "tags",
+        "body_html",
+        "seo_title",
+        "search_description"
+      ],
+      "title": "PostDetailOut",
+      "type": "object"
+    },
+    "PostOut": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "integer"
+        },
+        "slug": {
+          "title": "Slug",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "excerpt": {
+          "title": "Excerpt",
+          "type": "string"
+        },
+        "publish_date": {
+          "format": "date-time",
+          "title": "Publish Date",
+          "type": "string"
+        },
+        "updated_at": {
+          "description": "When the post was last published",
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        },
+        "featured": {
+          "title": "Featured",
+          "type": "boolean"
+        },
+        "author": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/AuthorOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "featured_image": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/ImageOut"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "categories": {
+          "items": {
+            "$ref": "#/components/schemas/TermOut"
+          },
+          "title": "Categories",
+          "type": "array"
+        },
+        "groups": {
+          "items": {
+            "$ref": "#/components/schemas/TermOut"
+          },
+          "title": "Groups",
+          "type": "array"
+        },
+        "tags": {
+          "items": {
+            "$ref": "#/components/schemas/TermOut"
+          },
+          "title": "Tags",
+          "type": "array"
+        },
+        "body_html": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only with include=body",
+          "title": "Body Html"
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "excerpt",
+        "publish_date",
+        "updated_at",
+        "featured",
+        "author",
+        "featured_image",
+        "categories",
+        "groups",
+        "tags"
+      ],
+      "title": "PostOut",
+      "type": "object"
+    },
+    "SitemapEntryOut": {
+      "properties": {
+        "slug": {
+          "title": "Slug",
+          "type": "string"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "updated_at"
+      ],
+      "title": "SitemapEntryOut",
+      "type": "object"
+    },
+    "TermDetailOut": {
+      "properties": {
+        "slug": {
+          "title": "Slug",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "description"
+      ],
+      "title": "TermDetailOut",
+      "type": "object"
+    },
+    "TermOut": {
+      "properties": {
+        "slug": {
+          "title": "Slug",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "slug",
+        "name"
+      ],
+      "title": "TermOut",
+      "type": "object"
+    }
+  }
+}
