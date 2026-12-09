@@ -1,0 +1,30 @@
+{
+ "categories": [
+  {"id": 4877, "name": "Ubuntu tech blog", "slug": "ubuntu-tech-blog", "description": "", "parent": 0},
+  {"id": 4878, "name": "Canonical blog", "slug": "canonical-blog", "description": "", "parent": 0},
+  {"id": 4879, "name": "Cn blog", "slug": "cn-blog", "description": "", "parent": 0},
+  {"id": 4880, "name": "Jp blog", "slug": "jp-blog", "description": "", "parent": 0},
+  {"id": 4881, "name": "Announcements", "slug": "announcements", "description": "", "parent": 0},
+  {"id": 1187, "name": "Webinars", "slug": "webinars", "description": "", "parent": 0},
+  {"id": 1175, "name": "Events", "slug": "events", "description": "", "parent": 0}
+ ],
+ "tags": [
+  {"id": 1304, "name": "MAAS", "slug": "maas", "description": "Metal as a service"},
+  {"id": 10, "name": "Kubernetes", "slug": "kubernetes", "description": ""},
+  {"id": 11, "name": "Juju", "slug": "juju", "description": ""}
+ ],
+ "groups": [
+  {"id": 2100, "name": "Canonical announcements", "slug": "canonical-announcements", "description": "", "parent": 0},
+  {"id": 4894, "name": "Cloud and Infrastructure", "slug": "cloud-and-infrastructure", "description": "", "parent": 0},
+  {"id": 3367, "name": "AI", "slug": "ai", "description": "", "parent": 0},
+  {"id": 3368, "name": "Kubeflow", "slug": "kubeflow", "description": "", "parent": 3367}
+ ],
+ "users": [
+  {"id": 217, "name": "Canonical", "slug": "canonical", "description": "", "email": "", "avatar_urls": {}, "user_photo": "", "user_job_title": ""},
+  {"id": 300, "name": "Jane Doe", "slug": "jane-doe", "description": "Writes about MAAS.", "email": "jane.doe@canonical.com", "avatar_urls": {}, "user_photo": "", "user_job_title": "Product manager"}
+ ],
+ "media": [
+  {"id": 500, "status": "inherit", "modified_gmt": "2024-01-01T00:00:00", "title": {"raw": "Server rack"}, "alt_text": "A rack of servers", "media_type": "image", "mime_type": "image/png", "source_url": "https://admin.insights.ubuntu.com/wp-content/uploads/2024/01/rack.png", "media_details": {"sizes": {"medium": {"source_url": "https://admin.insights.ubuntu.com/wp-content/uploads/2024/01/rack-300x200.png"}}}},
+  {"id": 501, "status": "inherit", "modified_gmt": "2024-01-01T00:00:00", "title": {"raw": "Whitepaper"}, "alt_text": "", "media_type": "file", "mime_type": "application/pdf", "source_url": "https://admin.insights.ubuntu.com/wp-content/uploads/2024/01/paper.pdf", "media_details": []}
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "format": 1,
+ "reviewed": "Draft from the website code and a tag taxonomy review done separately; slugs checked against WordPress on 2026-11-30. Needs sign-off by the website owners before cutover.",
+ "references": [
+  {"kind": "category", "id": 4877, "slug": "ubuntu-tech-blog", "status": "active", "consumers": ["ubuntu.com"], "note": "Main Ubuntu blog listing"},
+  {"kind": "category", "id": 4878, "slug": "canonical-blog", "status": "active", "consumers": ["canonical.com"], "note": "Canonical blog listing"},
+  {"kind": "category", "id": 4879, "slug": "cn-blog", "status": "active", "consumers": ["cn.ubuntu.com"], "note": "Chinese blog"},
+  {"kind": "category", "id": 4880, "slug": "jp-blog", "status": "active", "consumers": ["jp.ubuntu.com"], "note": "Japanese blog"},
+  {"kind": "category", "id": 4881, "slug": "announcements", "status": "active", "consumers": ["ubuntu.com"], "note": "Featured-only announcements"},
+  {"kind": "tag", "id": 1304, "slug": "maas", "status": "active", "consumers": ["maas.io"], "note": "MAAS posts"},
+  {"kind": "tag", "id": 1239, "slug": "design", "status": "active", "consumers": ["canonical.design"], "note": "Design posts"},
+  {"kind": "tag", "id": 1327, "slug": "openstack", "status": "active", "consumers": ["ubuntu.com"], "note": "OpenStack posts"},
+  {"kind": "tag", "id": 2996, "slug": "snapcraft-io", "status": "active", "consumers": ["snapcraft.io"], "note": "Snapcraft blog listing; not the same as tag 1941 snapcraft"},
+  {"kind": "tag", "id": 3184, "slug": "jp", "status": "active", "consumers": ["snapcraft.io"], "note": "lang:jp, excluded from the Snapcraft listing"},
+  {"kind": "tag", "id": 3265, "slug": "cn", "status": "active", "consumers": ["snapcraft.io"], "note": "lang:cn, excluded from the Snapcraft listing"},
+  {"kind": "tag", "id": 3408, "slug": "kubeflow-news", "status": "active", "consumers": ["ubuntu.com", "snapcraft.io"], "note": "Excluded from the Ubuntu and Snapcraft listings"},
+  {"kind": "tag", "id": 3960, "slug": "not-ubuntu", "status": "active", "consumers": ["ubuntu.com"], "note": "not:ubuntu, excluded from the Ubuntu listing"},
+  {"kind": "tag", "id": 4491, "slug": "langkr", "status": "active", "consumers": ["ubuntu.com"], "note": "lang:kr, excluded from the Ubuntu listing"},
+  {"kind": "tag", "id": 4905, "slug": "staging-blogs", "status": "active", "consumers": ["ubuntu.com"], "note": "Draft previews"},
+  {"kind": "tag", "id": 3599, "slug": "", "status": "obsolete", "consumers": [], "note": "deleted in WordPress"},
+  {"kind": "tag", "id": 4138, "slug": "", "status": "obsolete", "consumers": [], "note": "deleted in WordPress"},
+  {"kind": "tag", "id": 4869, "slug": "", "status": "obsolete", "consumers": [], "note": "deleted in WordPress"},
+  {"kind": "tag", "id": 1479, "slug": "", "status": "wrong_kind", "consumers": [], "note": "1479 is the Desktop group, used by mistake as a tag ID"}
+ ]
+}

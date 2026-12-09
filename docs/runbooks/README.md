@@ -10,6 +10,7 @@ that builds the thing it describes, so this list starts empty.
 | Back up and restore the database | To be written with the backups task. Backups are taken by the PostgreSQL charm, outside this repository |
 | Emergency login when company sign-in is down | To be written with the sign-in task |
 | Switch a website to this CMS, and back | To be written with the cutover |
+| [Migrate blogs from WordPress](wordpress-blog-migration.md) | Written; production run waits for object storage (task A4) |
 
 ## What exists today
 

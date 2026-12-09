@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.12.*"
 
 [[package]]
@@ -840,6 +840,10 @@ dev = [
     { name = "pytest-django" },
     { name = "ruff" },
 ]
+wordpress-migration = [
+    { name = "beautifulsoup4" },
+    { name = "requests" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -859,6 +863,10 @@ dev = [
     { name = "pytest-cov", specifier = ">=7,<8" },
     { name = "pytest-django", specifier = ">=4.14,<5" },
     { name = "ruff", specifier = ">=0.17,<0.18" },
+]
+wordpress-migration = [
+    { name = "beautifulsoup4", specifier = ">=4.12,<5" },
+    { name = "requests", specifier = ">=2.32,<3" },
 ]
 
 [[package]]
