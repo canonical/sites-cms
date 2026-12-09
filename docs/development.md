@@ -52,10 +52,85 @@ The Django apps live in `sites_cms/`.
 | `accounts` | The user model |
 | `assets` | The image and document models |
 | `blog` | Blog index and post pages, categories, groups, tags and authors, the "Blog posts" admin listing |
+| `blog_api` | Read-only blog endpoints for the websites, at `/api/v3/blog/` |
 | `core` | Health check, logging, middleware, local commands |
 
 The blog index is not created by a migration. `make seed` creates it, through
 `blog.models.get_blog_index()`, and so will the WordPress importer.
+
+## The blog API
+
+Websites read posts from `/api/v3/blog/`, a router that `blog_api` adds to
+Wagtail's v3 API (a preview in Wagtail 8.1; see
+[decision 0005](decisions/0005-read-content-through-wagtail-v3-api.md)).
+It only answers `GET`, needs no token, and shows only live, public posts,
+whoever asks. Browse it at http://localhost:8000/api/v3/docs/. The
+OpenAPI document is `/api/v3/openapi.json`. How it behaves, and why, is in
+`openspec/changes/blog-delivery-api/` (later `openspec/specs/`).
+
+| Endpoint | Returns |
+|---|---|
+| `posts/` | Post summaries, newest first. `limit` (at most 20) and `offset`; `include=body` adds `body_html` |
+| `posts/<slug>/` | One post with `body_html`, `seo_title` and `search_description` |
+| `posts/<slug>/related/` | Posts sharing the most tags with it. `limit` from 1 to 10, default 4 |
+| `sitemap/` | Every matching post's `slug` and `updated_at`, unpaginated |
+| `categories/<slug>/`, `groups/<slug>/`, `tags/<slug>/` | One term. A group also has its `parent` slug |
+| `authors/<slug>/` | One author. Never their email or account |
+
+The four post endpoints accept the scope filters (`category`, `tag`, `group`,
+`tag_exclude`). `posts/` also accepts the listing filters. A repeated filter
+matches any of its values, and different filters must all match:
+
+| Filter | Endpoints | Matches |
+|---|---|---|
+| `category`, `tag`, `group` | all post endpoints | Posts with any of these slugs |
+| `tag_exclude` | all post endpoints | Posts with none of these tag slugs |
+| `author` | `posts/` | The author's slug |
+| `featured` | `posts/` | `true` or `false` |
+| `exclude` | `posts/` | Not these post IDs |
+| `after`, `before` | `posts/` | Publish date (UTC) on or after, and before, a date such as `2026-11-01` |
+
+Pass a site's scope filters on every post call (`posts/`, `posts/<slug>/`,
+`posts/<slug>/related/` and `sitemap/`): a single post outside the scope is
+not found, and omitting the scope on `related/` returns posts from other
+sites. See [the blog API consumer guide](blog-api-consumers.md) for each
+site's scope slugs and migration steps. A slug that does not exist matches
+nothing, and excluding it has no effect. A parameter the endpoint does not
+know, or a value of the wrong type, gets a `422`. Every error is an
+`application/problem+json` document.
+
+```bash
+curl 'http://localhost:8000/api/v3/blog/posts/?category=ubuntu-tech-blog&tag_exclude=desktop&limit=2'
+curl 'http://localhost:8000/api/v3/blog/posts/getting-started-with-kubeflow/?category=articles'
+curl 'http://localhost:8000/api/v3/blog/sitemap/?group=ai'
+curl 'http://localhost:8000/api/v3/blog/groups/kubeflow/'
+```
+
+Image and file URLs are absolute: from the storage backend when it gives
+absolute URLs, otherwise from the request's host. Images are the original
+files with their size; websites resize them. Reads never write: the
+resized images in a body are made when the post is published, and a
+missing one falls back to the original. Embeds are never fetched by the
+API, and one not yet stored is shown as a link.
+
+### Caching
+
+Successful responses have `Cache-Control: public, max-age=60` and an
+`ETag`; a request with a matching `If-None-Match` gets `304 Not Modified`.
+The time is the `BLOG_API_CACHE_SECONDS` setting in `settings/base.py`.
+Nothing is purged on publish.
+
+### The contract check
+
+`blog_api/tests/openapi-blog.json` is a copy of the blog paths, and the
+schemas they use, from the OpenAPI document. `test_contract.py` fails on
+any difference, naming each field, so a Wagtail upgrade cannot change a
+response unnoticed. After a deliberate change to the API, update the copy
+and review its diff with the pull request:
+
+```bash
+UPDATE_OPENAPI_CONTRACT=1 uv run pytest sites_cms/blog_api -k contract
+```
 
 ## The WordPress migration tool
 

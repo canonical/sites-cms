@@ -39,6 +39,21 @@ Select **+** in the body to add a block. There are three kinds.
 | Table | A simple table of text. You can mark the first row or column as headings |
 | HTML (advanced) | Content that rich text cannot hold: code blocks, buttons, and older posts brought over from WordPress. What you type is published exactly as written, so a mistake can break the page. Ask the web team if you are not sure |
 
+## What the websites show
+
+The websites read posts from the CMS. They only ever see published posts:
+drafts, posts waiting for their go-live time, expired posts and posts with
+privacy set are never shown, even when you are signed in.
+
+- After you publish, a website can take up to a minute to show the change,
+  longer if the website keeps its own copy.
+- Pictures in the body are shown at the size you chose (full width, left
+  or right), made when you publish.
+- A video shows as a player once the CMS has looked it up. That happens
+  when you add it with the embed button, or when anyone opens the post in
+  the editor. Until then, the websites show its link. This affects videos
+  in posts brought over from WordPress: open the post once to fix it.
+
 ## Posts brought over from WordPress
 
 Blog posts from WordPress are imported as ordinary posts. You can edit them
