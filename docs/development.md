@@ -71,11 +71,20 @@ It has three subcommands. Run them from the repository root:
 
 | Command | What it does | Needs |
 |---|---|---|
-| `fetch` | Downloads posts, terms, users, media metadata and the files posts use into a new snapshot folder. `--sample` (about 500 posts covering every kind; rehearsal only, leave it off for the real run), `--ids-file`, `--since DATE` or `--since last` limit the posts; terms are always fetched in full | WordPress credentials. No database |
+| `fetch` | Downloads posts, terms, users, media metadata and the files posts use into a new snapshot folder. `--sample` (about 500 posts covering every kind; rehearsal only, leave it off for the real run), `--ids-file`, `--since DATE` or `--since last` limit the posts; terms are always fetched in full. `--download-hosts` limits file downloads to the listed approved hosts (nothing is requested from the others); `--skip-unreachable-hosts` stops using a host after 3 files in a row fail to connect or time out, never the WordPress API's own host. Files not downloaded are listed in the manifest and counted on the last line of the output | WordPress credentials. No database |
 | `load` | Loads a snapshot into the CMS. `--dry-run` writes nothing; `--force` applies the newest WordPress version over CMS edits; `--report FILE` writes JSON | The CMS database and media storage. No WordPress |
 | `verify` | Checks the CMS against a snapshot and the legacy IDs websites use. Exits 1 on blockers. `--against-wordpress`, `--export-dir`, `--mapping-out` are for the final run | The CMS database. WordPress only for `--against-wordpress` |
+| `drop-schema` | Drops only the `wordpress_migration` tracking schema (`--confirm "DROP wordpress_migration"`) after the rollback window without affecting CMS tables | The CMS database. No WordPress |
 
 `python -m tools.wordpress_migration <command> --help` lists every option.
+
+On staging and production the tool runs inside the rock (it is copied to
+`/django/tools/`, outside the CMS's code) through the charm's `wp-*`
+actions; the [runbook](runbooks/wordpress-blog-migration.md) has the
+procedure. The charm code is in `charm/src/migration.py`. Two small modules
+serve the actions: `runner.py` runs a subcommand as a background job and
+records its state in `status.json`, and `workdir.py` lists, prunes and
+clears the job's working folder.
 
 `load` and `verify` start Django, so the CMS package goes on `PYTHONPATH`
 and `DJANGO_SETTINGS_MODULE` names the target's settings. Run the tool from
@@ -84,12 +93,12 @@ writes through the CMS models:
 
 ```bash
 PYTHONPATH=sites_cms DJANGO_SETTINGS_MODULE=sites_cms.settings.production \
-  uv run --group wordpress-migration python -m tools.wordpress_migration load
+  uv run python -m tools.wordpress_migration load
 ```
 
-Its dependencies are in the `wordpress-migration` dependency group, which
-is not installed by default and is not in `requirements.txt`. `uv run
---group wordpress-migration` installs it; the Make targets below do that.
+Its two libraries, `beautifulsoup4` and `requests`, are ordinary
+dependencies in `pyproject.toml`: Wagtail needs them too, and the tool runs
+inside the production image, so they are declared rather than assumed.
 
 ### Local Make targets
 
@@ -327,18 +336,22 @@ passwords.
 
 ### Test the charm
 
-The charm adds no code to paas-charm, so its tests cover only what joins
-it to this project. Run them from `charm/` with `uvx tox`. Both need
-`charmcraft fetch-libs` first.
+The charm adds one thing to paas-charm, the WordPress migration actions in
+`src/migration.py`, so its tests cover those and what joins the charm to
+this project. Run them from `charm/` with `uvx tox`. Both need
+`charmcraft fetch-libs` first. CI does not run them yet.
 
 - **Unit** (`uvx tox -e unit`, seconds): checks that PostgreSQL is the only
   required integration, and loads the production settings with the
   environment the charm generates. A renamed or new required setting fails
-  here. Needs the `charmcraft` and `uv` commands.
+  here. `test_migration.py` covers the `wp-*` actions. Needs the
+  `charmcraft` and `uv` commands.
 - **Integration** (about 4 minutes): deploys the packed charm and the rock
   into a temporary model, with PostgreSQL. Checks blocked and active
   status, the health check, both actions, `django-allowed-hosts` and
-  removing the database. Push the rock as above, then:
+  removing the database. `test_migration.py` deploys into a second model
+  and runs the `wp-*` actions against real PostgreSQL, with a snapshot
+  built locally (about 6 minutes more). Push the rock as above, then:
 
 ```bash
 uvx tox -e integration -- --controller microk8s-controller \
