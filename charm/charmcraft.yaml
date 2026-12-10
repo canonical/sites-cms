@@ -13,7 +13,8 @@ summary: Canonical's content management system, built on Wagtail.
 description: |
   Editors use the Wagtail admin; websites read content through an API.
   The charm runs the sites-cms rock with Gunicorn, applies database
-  migrations on start and needs a PostgreSQL integration to work.
+  migrations on start and needs a PostgreSQL integration to work. Its wp-*
+  actions run the WordPress blog migration.
 
 extensions:
   - django-framework
@@ -23,3 +24,125 @@ requires:
     interface: postgresql_client
     optional: false
     limit: 1
+
+# The WordPress migration. Every action runs only on unit 0; fetch, load and
+# verify start a background job and return at once. See
+# docs/runbooks/wordpress-blog-migration.md.
+actions:
+  wp-fetch:
+    description: Start fetching a WordPress snapshot in the background.
+    params:
+      wp-credentials:
+        type: string
+        description: >-
+          Juju secret URI with keys username, application-password and,
+          optionally, api-url.
+      mode:
+        type: string
+        enum: [full, sample, since, ids]
+        default: full
+        description: Which posts to fetch.
+      since:
+        type: string
+        description: >-
+          UTC ISO-8601 date, or "last" for the newest completed snapshot.
+          Required when mode is since.
+      ids:
+        type: string
+        description: >-
+          Post IDs separated by commas or spaces. Required when mode is ids.
+      download-hosts:
+        type: string
+        description: >-
+          Comma-separated approved upload hosts to download from. Default:
+          all approved hosts.
+      skip-unreachable-hosts:
+        type: boolean
+        default: false
+        description: >-
+          Skip a host's remaining files once 3 in a row fail to connect or
+          time out. Never skips the WordPress API's own host. To avoid a host
+          altogether, list the hosts to use in download-hosts instead.
+    required: [wp-credentials]
+    additionalProperties: false
+
+  wp-load:
+    description: Start loading a snapshot into the CMS in the background.
+    params:
+      snapshot:
+        type: string
+        default: latest
+        description: Snapshot folder name, or latest.
+      dry-run:
+        type: boolean
+        default: false
+        description: Report what would change without writing anything.
+      force:
+        type: boolean
+        default: false
+        description: Apply the newest WordPress version over CMS edits.
+    additionalProperties: false
+
+  wp-verify:
+    description: Start verifying the CMS against a snapshot in the background.
+    params:
+      snapshot:
+        type: string
+        default: latest
+        description: Snapshot folder name, or latest.
+      against-wordpress:
+        type: boolean
+        default: false
+        description: Also compare every ID with live WordPress.
+      wp-credentials:
+        type: string
+        description: Juju secret URI. Required with against-wordpress.
+      exceptions:
+        type: string
+        description: >-
+          JSON object of accepted blockers, for example
+          {"post:42": {"owner": "...", "disposition": "...", "reason": "..."}}.
+      export:
+        type: boolean
+        default: false
+        description: >-
+          Write the operator archive (.tar.gz) and the consumer mapping.
+      environment:
+        type: string
+        description: Target name, such as staging. Required with export.
+    additionalProperties: false
+
+  wp-status:
+    description: Show the current or last migration job and its files.
+    params:
+      tail-lines:
+        type: integer
+        default: 20
+        minimum: 0
+        maximum: 200
+        description: Number of log lines to include.
+    additionalProperties: false
+
+  wp-stop:
+    description: Stop the running migration job.
+    additionalProperties: false
+
+  wp-cleanup:
+    description: Delete old snapshots or exports, or drop the job schema.
+    params:
+      keep-snapshots:
+        type: integer
+        minimum: 0
+        description: Keep only this many newest completed snapshots.
+      delete-exports:
+        type: boolean
+        default: false
+        description: Delete all reports and exports.
+      drop-schema:
+        type: boolean
+        default: false
+        description: Drop the wordpress_migration schema from the database.
+      confirm:
+        type: string
+        description: Must be "DROP wordpress_migration" with drop-schema.
+    additionalProperties: false

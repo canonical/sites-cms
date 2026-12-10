@@ -10,6 +10,8 @@ import typing
 import ops
 import paas_charm.django
 
+from migration import WordPressMigration
+
 logger = logging.getLogger(__name__)
 
 
@@ -23,6 +25,7 @@ class SitesCmsCharm(paas_charm.django.Charm):
             args: passthrough to CharmBase.
         """
         super().__init__(*args)
+        self.wordpress_migration = WordPressMigration(self, self._workload_config.container_name)
 
 
 if __name__ == "__main__":
