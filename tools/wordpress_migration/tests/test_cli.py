@@ -137,3 +137,93 @@ def test_offline_load_and_verify_need_no_credentials(
     )
     args = ["verify", "--snapshot", str(snapshot.path)]
     assert cli.main([*args, "--inventory", str(inventory)]) == 0
+
+
+def test_fetch_rejects_unknown_download_hosts_before_network(
+    monkeypatch, tmp_path, capsys
+):
+    monkeypatch.setenv("WORDPRESS_USERNAME", "editor")
+    monkeypatch.setenv("WORDPRESS_APPLICATION_PASSWORD", "secret")
+    monkeypatch.setattr(
+        "requests.Session.get",
+        lambda *a, **k: pytest.fail("network used"),
+    )
+    code = cli.main(
+        [
+            "fetch",
+            "--out",
+            str(tmp_path),
+            "--download-hosts",
+            "unknown.example",
+        ]
+    )
+    assert code == 2
+    assert "unknown.example" in capsys.readouterr().err
+
+
+def test_fetch_parser_accepts_download_hosts_and_skip_unreachable():
+    args = cli.parser().parse_args(
+        [
+            "fetch",
+            "--download-hosts",
+            "admin.insights.ubuntu.com,secure.gravatar.com",
+            "--skip-unreachable-hosts",
+        ]
+    )
+    assert args.download_hosts == (
+        "admin.insights.ubuntu.com,secure.gravatar.com"
+    )
+    assert args.skip_unreachable_hosts is True
+
+
+def test_drop_schema_cli_requires_exact_confirmation(store, capsys):
+    assert cli.main(["drop-schema", "--confirm", "wrong"]) == 2
+    assert "DROP wordpress_migration" in capsys.readouterr().err
+    assert (
+        cli.main(["drop-schema", "--confirm", "DROP wordpress_migration"]) == 0
+    )
+    assert "Dropped schema wordpress_migration." in capsys.readouterr().out
+
+
+def test_fetch_protects_the_api_host_and_reports_missing_files(
+    monkeypatch, tmp_path, capsys
+):
+    seen = {}
+
+    class FakeFetcher:
+        def __init__(self, client, downloader, out):
+            seen["protected"] = downloader.protected_hosts
+            seen["skip"] = downloader.skip_unreachable_hosts
+            self.out = out
+
+        def run(self, mode, **kwargs):
+            path = Path(self.out) / "snapshot"
+            path.mkdir(parents=True)
+            missing = [
+                {"kind": "upload", "id": str(i), "reason": reason}
+                for i, reason in enumerate(
+                    ["host unreachable"] * 2 + ["HTTP 404"]
+                )
+            ]
+            (path / "manifest.json").write_text(
+                json.dumps({"missing_files": missing})
+            )
+            return path
+
+    monkeypatch.setenv("WORDPRESS_USERNAME", "editor")
+    monkeypatch.setenv("WORDPRESS_APPLICATION_PASSWORD", "secret")
+    monkeypatch.setattr("tools.wordpress_migration.fetch.Fetcher", FakeFetcher)
+
+    code = cli.main(
+        ["fetch", "--out", str(tmp_path), "--skip-unreachable-hosts"]
+    )
+
+    assert code == 0
+    assert seen == {
+        "protected": {"admin.insights.ubuntu.com"},
+        "skip": True,
+    }
+    assert (
+        "Files not downloaded: 3 (2 host unreachable, 1 HTTP 404)"
+        in capsys.readouterr().out
+    )

@@ -3,10 +3,11 @@
 
 """Unit tests for what is specific to this charm.
 
-The charm adds no code to paas-charm's Django charm, so paas-charm's
-behaviour (actions, migrations, ingress) is not retested here. These tests
-check the parts that join it to this project: the metadata and the
-environment that the production settings read.
+The charm adds only the WordPress migration actions (tested in
+test_migration.py) to paas-charm's Django charm, so paas-charm's behaviour
+(actions, migrations, ingress) is not retested here. These tests check the
+parts that join it to this project: the metadata and the environment that
+the production settings read.
 """
 
 import json
