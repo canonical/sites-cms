@@ -7,6 +7,7 @@
 import hashlib
 import logging
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit
@@ -32,6 +33,9 @@ APPROVED_DOWNLOADS = [
     ("gravatar.com", "/avatar/"),
 ]
 MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024
+NETWORK_FAILURES = ("Timeout", "ConnectionError")
+# Files in a row that fail at the network level before a host is skipped.
+UNREACHABLE_AFTER = 3
 
 
 class FetchError(Exception):
@@ -139,6 +143,25 @@ def is_approved(url, approved=APPROVED_DOWNLOADS):
     )
 
 
+def approved_downloads(hosts=None):
+    """Approved (host, prefix) pairs, optionally only for `hosts`."""
+    if hosts is None:
+        return list(APPROVED_DOWNLOADS)
+    known = {host for host, _ in APPROVED_DOWNLOADS}
+    wanted = {host.strip().lower() for host in hosts if host.strip()}
+    unknown = sorted(wanted - known)
+    if unknown:
+        raise ValueError(
+            "Unknown download hosts: "
+            + ", ".join(unknown)
+            + ". Allowed: "
+            + ", ".join(sorted(known))
+        )
+    return [
+        (host, prefix) for host, prefix in APPROVED_DOWNLOADS if host in wanted
+    ]
+
+
 def upgrade_scheme(url):
     """Old posts link uploads over http; the same hosts serve https."""
     if url.startswith("http://"):
@@ -146,8 +169,25 @@ def upgrade_scheme(url):
     return url
 
 
+def network_failure(error):
+    """`Timeout` or `ConnectionError`, whichever `error` is.
+
+    requests names its errors precisely (`ConnectTimeout`, `ReadTimeout`);
+    a dropped connection is both a timeout and a connection error.
+    """
+    return (
+        "Timeout" if isinstance(error, requests.Timeout) else "ConnectionError"
+    )
+
+
 class Downloader:
-    """Fetches approved public files. Never sends WordPress credentials."""
+    """Fetches approved public files. Never sends WordPress credentials.
+
+    With `skip_unreachable_hosts`, a host whose files fail at the network
+    level `unreachable_after` times in a row is skipped for the rest of the
+    run. Any answer from the host, even a 404, restarts the count, and a
+    protected host (the WordPress API's own) is never skipped.
+    """
 
     def __init__(
         self,
@@ -157,14 +197,22 @@ class Downloader:
         max_bytes=MAX_DOWNLOAD_BYTES,
         retries=4,
         sleep=time.sleep,
+        skip_unreachable_hosts=False,
+        protected_hosts=(),
+        unreachable_after=UNREACHABLE_AFTER,
     ):
         self.session = session or requests.Session()
         self.session.auth = None
-        self.approved = approved
+        self.approved = list(approved)
         self.timeout = timeout
         self.max_bytes = max_bytes
         self.retries = retries
         self.sleep = sleep
+        self.skip_unreachable_hosts = skip_unreachable_hosts
+        self.protected_hosts = set(protected_hosts)
+        self.unreachable_after = unreachable_after
+        self.failed_files = Counter()
+        self.unreachable_hosts = set()
 
     def download(self, url, destination, missing_is_final=False):
         """Stream `url` to `destination`, written atomically.
@@ -175,17 +223,53 @@ class Downloader:
         url = upgrade_scheme(url)
         shown = redact_url(url)
         if not is_approved(url, self.approved):
-            return Download(shown, False, reason="not an approved location")
+            reason = (
+                "host excluded"
+                if is_approved(url, APPROVED_DOWNLOADS)
+                else "not an approved location"
+            )
+            return Download(shown, False, reason=reason)
+        host = urlsplit(url).hostname
+        if host in self.unreachable_hosts:
+            return Download(shown, False, reason="host unreachable")
+        result = self._download_with_retries(
+            url, shown, Path(destination), missing_is_final
+        )
+        self._track_reachability(host, result)
+        return result
+
+    def _download_with_retries(
+        self, url, shown, destination, missing_is_final
+    ):
         for attempt in range(self.retries + 1):
             try:
-                result = self._attempt(url, shown, Path(destination))
+                result = self._attempt(url, shown, destination)
             except (requests.Timeout, requests.ConnectionError) as error:
-                result = Download(shown, False, reason=type(error).__name__)
+                result = Download(shown, False, reason=network_failure(error))
             if result.ok or not self._retryable(result, missing_is_final):
                 return result
             if attempt < self.retries:
                 self.sleep(2**attempt)
         return result
+
+    def _track_reachability(self, host, result):
+        if not (self.skip_unreachable_hosts and host):
+            return
+        if host in self.protected_hosts:
+            return
+        if result.reason not in NETWORK_FAILURES:
+            self.failed_files[host] = 0
+            return
+        self.failed_files[host] += 1
+        if self.failed_files[host] >= self.unreachable_after:
+            self.unreachable_hosts.add(host)
+            log.warning(
+                "Skipping the rest of the files on %s: %d in a row failed "
+                "(%s)",
+                host,
+                self.failed_files[host],
+                result.reason,
+            )
 
     def _retryable(self, result, missing_is_final):
         if result.reason == "HTTP 404" and missing_is_final:

@@ -12,6 +12,7 @@ from tools.wordpress_migration.store import (
     SCHEMA_VERSION,
     Store,
     StoreError,
+    drop_schema,
     judge,
     provision,
     schema_version,
@@ -172,3 +173,13 @@ def test_only_one_writer_at_a_time(store):
                 "SELECT pg_try_advisory_lock(%s)", [LOCK_KEY]
             ).fetchone()[0]
             assert taken is False
+
+
+def test_drop_schema_removes_only_job_schema_and_keeps_cms_tables(store):
+    cms_tag = Tag.objects.create(name="MAAS", slug="maas")
+    store.accept("tag", tag("MAAS"), T1, "s1")
+    assert schema_version(connection) == SCHEMA_VERSION
+    assert drop_schema(connection) is True
+    assert schema_version(connection) is None
+    assert drop_schema(connection) is False
+    assert Tag.objects.filter(pk=cms_tag.pk).exists()

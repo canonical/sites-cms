@@ -51,9 +51,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      # The migration tool's group, so its tests run with its declared
-      # dependencies.
-      - run: uv sync --locked --group wordpress-migration
+      - run: uv sync --locked
       # Creates the test database from nothing, so every migration is
       # applied from empty on each run.
       - run: uv run pytest -q --tb=short --cov --cov-report=term-missing

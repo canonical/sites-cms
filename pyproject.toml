@@ -12,6 +12,11 @@ dependencies = [
     "whitenoise>=6.12,<7",
     "gunicorn>=27,<28",
     "sentry-sdk>=3,<4",
+    # The WordPress migration tool (tools/wordpress_migration/) runs inside
+    # the production image. Wagtail already needs both; they are declared
+    # here so the image never depends on that by accident.
+    "beautifulsoup4>=4.12,<5",
+    "requests>=2.32,<3",
 ]
 
 [dependency-groups]
@@ -21,12 +26,6 @@ dev = [
     "pytest-cov>=7,<8",
     "ruff>=0.17,<0.18",
     "pip-audit>=2.9",
-]
-# The WordPress migration tool in tools/wordpress_migration/. Not installed
-# by default and not part of requirements.txt: the CMS does not need it.
-wordpress-migration = [
-    "beautifulsoup4>=4.12,<5",
-    "requests>=2.32,<3",
 ]
 
 [tool.uv]
