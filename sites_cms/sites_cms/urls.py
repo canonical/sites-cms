@@ -3,6 +3,7 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 from wagtail import urls as wagtail_urls
 from wagtail.admin import urls as wagtailadmin_urls
+from wagtail.api.v3.urls import api
 from wagtail.documents import urls as wagtaildocs_urls
 
 from core import views as core_views
@@ -13,6 +14,7 @@ urlpatterns = [
     # This service has no public pages: send visitors to the admin.
     path("", RedirectView.as_view(url="/admin/"), name="root"),
     path("admin/", include(wagtailadmin_urls)),
+    path("api/v3/", api.urls),
     path("documents/", include(wagtaildocs_urls)),
 ]
 

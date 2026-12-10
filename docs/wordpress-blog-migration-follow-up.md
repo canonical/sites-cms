@@ -36,17 +36,25 @@ here; keep its requirements in that change.
    who signs off each site. Compare the old and new results after cache
    expiry, check access to non-public posts, and rehearse switching back
    for one site. Put the operating steps in the [cutover runbook](runbooks/README.md).
+5. **Schedule `manage.py publish_scheduled` in the charm.** Wagtail does
+   not publish future-scheduled posts on its own; `publish_scheduled` must
+   run on a regular schedule in production (for example every few minutes).
+   The charm does not run it yet. Note that the blog API already hides
+   expired posts at their expiry time without waiting for
+   `publish_scheduled`, so this gap affects future-scheduled posts going
+   live. Done when a local or staging deployment automatically publishes a
+   scheduled post and it appears in `/api/v3/blog/posts/`.
 
 ## Once editors and websites use Wagtail
 
-5. **Resolve items flagged for editorial review.** Assign the import
+6. **Resolve items flagged for editorial review.** Assign the import
    report to an editor: posts without destinations, unresolved bylines,
    missing files, and content held back from publication. Record a
    disposition per item (fixed, intentionally omitted, or still owned by
    someone). Review recurring HTML fallbacks and accessibility issues,
    including image alt-text, captions and table headers, before proposing
    any new editor block. Use the results to update the editor guide.
-6. **Retire WordPress only after traffic and recovery checks.** Check
+7. **Retire WordPress only after traffic and recovery checks.** Check
    remaining requests for articles, feeds, proxies and uploads over an
    agreed observation period. Confirm that Wagtail's database **and**
    media can be restored together. Agree who can access the raw records

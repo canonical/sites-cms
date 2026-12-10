@@ -24,7 +24,9 @@ INSTALLED_APPS = [
     "accounts",
     "assets",
     "blog",
+    "blog_api",
     "core",
+    "wagtail.api.v3",
     "wagtail.contrib.table_block",
     "wagtail.embeds",
     "wagtail.sites",
@@ -148,6 +150,9 @@ WAGTAILDOCS_EXTENSIONS = [
     "zip",
 ]
 WAGTAILDOCS_MAX_UPLOAD_SIZE = 10 * 1024 * 1024  # 10MB
+
+# How long websites and shared caches may reuse a blog API response.
+BLOG_API_CACHE_SECONDS = 60
 
 LOGGING = {
     "version": 1,
