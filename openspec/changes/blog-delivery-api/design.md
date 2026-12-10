@@ -37,7 +37,8 @@ See proposal.md for why. Facts that shape the approach (checked on
 
 **Non-Goals:**
 
-- Legacy WordPress response shapes (tracked separately in `blog-compat-api`).
+- Legacy WordPress response shapes (handled by `CmsBlogAPI`/`CmsBlogViews`
+  in the external `canonicalwebteam.blog` package).
 - Changing models or the authoring experience.
 - Rendering any HTML page, RSS or sitemap XML in the CMS.
 - Choosing the image storage backend.
@@ -201,7 +202,8 @@ import is loaded.
    `docs/blog-api-consumers.md`: replace `canonicalwebteam.blog` with a
    small fetch module and switch its hard-coded WordPress IDs to slugs. If a
    site needs legacy WordPress response shapes while templates move, that is
-   tracked in the separate `blog-compat-api` change. Rolling a site back
+   handled by `CmsBlogAPI`/`CmsBlogViews` in `canonicalwebteam.blog`.
+   Rolling a site back
    means reverting its pull request: `canonicalwebteam.blog` 7.4.2 stays on
    PyPI.
 3. Order: canonical.com, then cn.ubuntu.com, jp.ubuntu.com,

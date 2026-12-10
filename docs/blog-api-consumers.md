@@ -109,8 +109,10 @@ Key response guarantees:
 > **Sites still on WordPress-era templates:** if a site needs legacy
 > WordPress response shapes (`title.rendered`, `excerpt.raw`,
 > `_embedded["wp:featuredmedia"]`, pull-quote markup) before updating its
-> templates, that temporary layer is tracked as a separate `blog-compat-api`
-> change.
+> templates, `canonicalwebteam.blog` 8.0's `CmsBlogAPI` and `CmsBlogViews`
+> serve the same article shapes from `/api/v3/blog/`. Swap the two classes in
+> the site; the blueprint, routes and template context stay the same. See
+> the package README's "Reading posts from the sites CMS" section.
 
 ## Migration order (`ubuntu.com` last)
 

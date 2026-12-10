@@ -24,8 +24,9 @@ content from the CMS. The blog is the first content to move.
   migration order (ubuntu.com last), and the snapcraft.io defects to fix on
   the way.
 
-Not in this change: the temporary WordPress-shape compatibility API (tracked
-separately in `blog-compat-api`), scheduling `manage.py publish_scheduled` in
+Not in this change: the WordPress-shape compatibility layer (it lives in the
+`canonicalwebteam.blog` package as `CmsBlogAPI` and `CmsBlogViews`), scheduling
+`manage.py publish_scheduled` in
 the charm (tracked in `docs/wordpress-blog-migration-follow-up.md`), changes
 inside the six site repositories, draft preview, events and webinars (unused
 by any site), RSS and sitemap XML (built by each site), image storage (left

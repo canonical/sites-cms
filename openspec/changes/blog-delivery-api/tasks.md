@@ -47,6 +47,6 @@ and `make check-migrations` at the end of every group.
 ## Workflow follow-up
 
 - Scheduling `manage.py publish_scheduled` in the charm is tracked in `docs/wordpress-blog-migration-follow-up.md` (before switching the first website).
-- The temporary WordPress-shape compatibility API is tracked as a separate `blog-compat-api` change.
+- Sites still on WordPress-era templates are covered by `CmsBlogAPI` and `CmsBlogViews` in the external `canonicalwebteam.blog` package; no compatibility layer is needed in the CMS.
 - Each site's migration is done in that site's repository, following `docs/blog-api-consumers.md`.
 - Archive this change after review.
