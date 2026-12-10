@@ -21,6 +21,10 @@ every cloud in `deploy-targets.json` at the same time. Within each cloud:
 A failure in one cloud does not stop the others. The image is deployed by
 digest, so each cloud runs exactly the image that was packed.
 
+A deploy recreates the pods, which deletes the WordPress migration's
+working files on `sites-cms/0`. Pause merges to `main` while a migration
+runs; see the [migration runbook](wordpress-blog-migration.md).
+
 ## Deploy by hand
 
 Actions, then Deploy, then Run workflow:
