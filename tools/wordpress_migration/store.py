@@ -147,6 +147,15 @@ def provision(connection):
     return SCHEMA_VERSION
 
 
+def drop_schema(connection):
+    """Drop only the job-owned schema. Safe if already absent."""
+    with single_writer(connection):
+        existed = schema_version(connection) is not None
+        with connection.cursor() as cursor:
+            cursor.execute(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE")
+        return existed
+
+
 @dataclass
 class Acceptance:
     record: Record

@@ -823,10 +823,12 @@ name = "sites-cms"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "beautifulsoup4" },
     { name = "dj-database-url" },
     { name = "django" },
     { name = "gunicorn" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "requests" },
     { name = "sentry-sdk" },
     { name = "wagtail" },
     { name = "whitenoise" },
@@ -840,17 +842,15 @@ dev = [
     { name = "pytest-django" },
     { name = "ruff" },
 ]
-wordpress-migration = [
-    { name = "beautifulsoup4" },
-    { name = "requests" },
-]
 
 [package.metadata]
 requires-dist = [
+    { name = "beautifulsoup4", specifier = ">=4.12,<5" },
     { name = "dj-database-url", specifier = ">=3.1,<4" },
     { name = "django", specifier = ">=5.2,<6.0" },
     { name = "gunicorn", specifier = ">=27,<28" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2,<4" },
+    { name = "requests", specifier = ">=2.32,<3" },
     { name = "sentry-sdk", specifier = ">=3,<4" },
     { name = "wagtail", specifier = ">=8.1,<8.2" },
     { name = "whitenoise", specifier = ">=6.12,<7" },
@@ -863,10 +863,6 @@ dev = [
     { name = "pytest-cov", specifier = ">=7,<8" },
     { name = "pytest-django", specifier = ">=4.14,<5" },
     { name = "ruff", specifier = ">=0.17,<0.18" },
-]
-wordpress-migration = [
-    { name = "beautifulsoup4", specifier = ">=4.12,<5" },
-    { name = "requests", specifier = ">=2.32,<3" },
 ]
 
 [[package]]

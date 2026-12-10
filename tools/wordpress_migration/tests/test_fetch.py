@@ -290,3 +290,75 @@ def test_persistently_degraded_answers_fail_the_fetch(wordpress, client):
     wordpress.routes[f"{API}/posts"] = posts
     with pytest.raises(IncompleteFetch, match="without"):
         fetch_window(client, None, NOW)
+
+
+def test_fetch_with_restricted_download_hosts_skips_excluded_loose_uploads(
+    wordpress, client, tmp_path
+):
+    from tools.wordpress_migration.http import Downloader, approved_downloads
+    from tools.wordpress_migration.tests.conftest import FakeSession
+
+    wordpress.files[f"{UPLOADS}/2024/01/rack.png"] = (200, png_bytes())
+    body = (
+        '<p><img src="https://ubuntu.com/wp-content/uploads/2024/01/rack.png"></p>'
+        '<p><img src="https://ubuntu.com/wp-content/uploads/2018/01/loose.png"></p>'
+    )
+    wordpress.add(wp_post(1, content={"rendered": body}))
+    dl = Downloader(
+        session=FakeSession(wordpress),
+        approved=approved_downloads(["admin.insights.ubuntu.com"]),
+    )
+    path = run(client, dl, tmp_path)
+    manifest = json.loads((path / "manifest.json").read_text())
+    assert list(manifest["media_files"]) == ["500"]
+    assert manifest["upload_files"] == {}
+    assert manifest["missing_files"] == [
+        {
+            "kind": "upload",
+            "id": "2018/01/loose.png",
+            "url": "https://ubuntu.com/wp-content/uploads/2018/01/loose.png",
+            "reason": "host excluded",
+        }
+    ]
+    assert not any("://ubuntu.com/" in u for u, _, _ in wordpress.requests)
+
+
+def test_fetch_with_skip_unreachable_hosts_fast_skips_blocked_host(
+    wordpress, client, tmp_path
+):
+    import requests
+
+    from tools.wordpress_migration.http import Downloader
+    from tools.wordpress_migration.tests.conftest import FakeSession
+
+    calls = []
+
+    class Blocked(FakeSession):
+        def get(self, url, params=None, **kwargs):
+            calls.append(url)
+            if "blog.ubuntu.com" in url:
+                raise requests.Timeout()
+            return super().get(url, params=params, **kwargs)
+
+    names = ["a", "b", "c", "d"]
+    body = "".join(
+        f'<p><img src="https://blog.ubuntu.com/wp-content/uploads/{n}.png"></p>'
+        for n in names
+    )
+    wordpress.add(wp_post(1, content={"rendered": body}))
+    dl = Downloader(
+        session=Blocked(wordpress),
+        retries=0,
+        sleep=lambda _: None,
+        skip_unreachable_hosts=True,
+    )
+    path = run(client, dl, tmp_path)
+    manifest = json.loads((path / "manifest.json").read_text())
+    reasons = {m["id"]: m["reason"] for m in manifest["missing_files"]}
+    assert reasons == {
+        "a.png": "Timeout",
+        "b.png": "Timeout",
+        "c.png": "Timeout",
+        "d.png": "host unreachable",
+    }
+    assert len(calls) == 3
