@@ -12,6 +12,7 @@ recreated. See docs/runbooks/wordpress-blog-migration.md.
 import json
 import logging
 import re
+import secrets
 import shlex
 import typing
 from datetime import UTC, datetime
@@ -299,7 +300,7 @@ class WordPressMigration(ops.Object):
                 f"Job {latest.get('job_id', 'unknown')} is still running. "
                 "Check it with wp-status, or stop it with wp-stop."
             )
-        job_id = f"{command}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+        job_id = new_job_id(command)
         job_dir = JOBS / job_id
         self._make_dir(job_dir)
         return job_id, job_dir
@@ -366,10 +367,13 @@ class WordPressMigration(ops.Object):
         try:
             self.container.start(SERVICE)
         except ops.pebble.ChangeError:
-            # Pebble reports a job that exits within a second as a failed start.
-            # The runner has recorded the outcome; report that instead.
-            logger.info("migration job %s exited straight away", job_id)
             self._remove_leftover_secrets()
+            # Pebble reports a job that ends within a second as a failed start.
+            # That is fine when the runner recorded how it ended. Otherwise the
+            # job never ran, and the action must say so.
+            if not self._job_has_finished(job_id):
+                raise
+            logger.info("migration job %s exited straight away", job_id)
         latest = self._latest_status()
         if self._job_running():
             state = "running"
@@ -383,6 +387,10 @@ class WordPressMigration(ops.Object):
             "log": str(job_dir / "output.log"),
             "next": f"juju run {self.charm.unit.name} wp-status",
         }
+
+    def _job_has_finished(self, job_id: str) -> bool:
+        latest = self._latest_status()
+        return bool(latest and latest.get("job_id") == job_id and latest.get("state") != "running")
 
     def _job_environment(self) -> dict[str, str]:
         environment = dict(self.charm._gen_environment())  # type: ignore[attr-defined]
@@ -432,9 +440,7 @@ class WordPressMigration(ops.Object):
         return ["--snapshot", str(SNAPSHOTS / snapshot)]
 
     def _completed_snapshots(self) -> list[str]:
-        return self._workdir_command(["summary", "--root", str(WORKDIR), "--tail", "0"])[
-            "snapshots"
-        ]
+        return self._workdir_command(["snapshots", "--root", str(WORKDIR)])["snapshots"]
 
     def _copy_commands(self, paths: list[str]) -> str:
         unit = self.charm.unit.name
@@ -515,6 +521,11 @@ class WordPressMigration(ops.Object):
 
 
 # Parameter checks -------------------------------------------------------------
+
+
+def new_job_id(command: str) -> str:
+    """Return a job ID that stays unique when two jobs start in one second."""
+    return f"{command}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}-{secrets.token_hex(2)}"
 
 
 def _action_name(event: ops.ActionEvent) -> str:

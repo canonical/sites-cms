@@ -79,3 +79,21 @@ def test_main_prints_json(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)["snapshots"] == [
         "20261201T000000Z-full"
     ]
+
+
+def test_snapshots_lists_names_without_measuring_the_folder(
+    tmp_path, capsys, monkeypatch
+):
+    make_snapshot(tmp_path, "20261201T000000Z-full")
+    make_snapshot(tmp_path, "20261202T000000Z-since")
+    make_snapshot(tmp_path, "20261203T000000Z-full", complete=False)
+
+    def measured(path):
+        raise AssertionError("the folder was measured")
+
+    monkeypatch.setattr(workdir, "folder_size", measured)
+
+    assert workdir.main(["snapshots", "--root", str(tmp_path)]) == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "snapshots": ["20261201T000000Z-full", "20261202T000000Z-since"]
+    }

@@ -37,7 +37,7 @@ needed. The tool behind the actions is described in
   report and export, for example:
 
   ```bash
-  juju scp --container django-app sites-cms/0:/var/lib/wp-migration/reports/load-20261210T101500Z.json .
+  juju scp --container django-app sites-cms/0:/var/lib/wp-migration/reports/load-20261210T101500Z-3fa9.json .
   ```
 
 In the commands below, `U=sites-cms/0`. `juju show-action sites-cms <action>`

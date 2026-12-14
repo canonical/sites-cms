@@ -1,5 +1,6 @@
 """The working folder used by the Juju migration actions.
 
+    python -m tools.wordpress_migration.workdir snapshots --root DIR
     python -m tools.wordpress_migration.workdir summary --root DIR [--log F]
     python -m tools.wordpress_migration.workdir prune --root DIR --keep N
     python -m tools.wordpress_migration.workdir clear-exports --root DIR
@@ -100,6 +101,10 @@ def clear_exports(root):
 def parser():
     root = argparse.ArgumentParser(prog="python -m " + __spec__.name)
     commands = root.add_subparsers(dest="command", required=True)
+    names = commands.add_parser(
+        "snapshots", help="Only the names: cheap, unlike summary"
+    )
+    names.add_argument("--root", type=Path, required=True)
     show = commands.add_parser("summary")
     show.add_argument("--root", type=Path, required=True)
     show.add_argument("--log", type=Path)
@@ -114,7 +119,9 @@ def parser():
 
 def main(argv=None):
     args = parser().parse_args(argv)
-    if args.command == "summary":
+    if args.command == "snapshots":
+        result = {"snapshots": completed_snapshot_names(args.root)}
+    elif args.command == "summary":
         result = summary(args.root, args.log, args.tail)
     elif args.command == "prune":
         if args.keep < 0:

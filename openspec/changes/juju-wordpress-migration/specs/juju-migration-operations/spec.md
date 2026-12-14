@@ -77,6 +77,20 @@ the unit at a time.
 - **THEN** the new action fails with a message naming the active job and does
   not interrupt or corrupt the running job
 
+#### Scenario: The job cannot be started
+- **GIVEN** the container cannot start the job service and no outcome was
+  recorded for the job
+- **WHEN** an operator runs `wp-fetch`, `wp-load` or `wp-verify` on
+  `sites-cms/0`
+- **THEN** the action fails, instead of reporting the job as started, and no
+  credentials file is left behind
+
+#### Scenario: Two jobs start in the same second
+- **GIVEN** a job ended within a second of starting
+- **WHEN** an operator runs an action of the same kind again in that second
+- **THEN** the new job has its own identifier, log, status and report, and the
+  first job's are not overwritten
+
 ### Requirement: Job status, interruption detection, and stop
 `wp-status` SHALL report the active or latest job's identifier, state
 (`idle`, `running`, `succeeded`, `failed`, `stopped` or `interrupted`),

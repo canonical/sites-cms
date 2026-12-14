@@ -85,12 +85,14 @@ A dedicated Pebble layer named `"wordpress-migration"` sits alongside `paas-char
 - `tools/wordpress_migration/runner.py` runs the tool as a child process:
   1. Immediately loads and unlinks any `/dev/shm/<job-id>.env` file (and removes it in `finally:`).
   2. Writes atomic `status.json`, falling back to rewriting a short record in place when the disk is full, and recording any failure of its own as `failed` with the traceback in `output.log` (`job_id`, `command`, `unit`, `started_at`, `finished_at`, `exit_code`, `report_path`, `export_archive_path`, `mapping_path`, `summary`, `blockers_count`).
-  3. Streams logs to `jobs/<job-id>/output.log`.
+  3. Streams logs to `jobs/<job-id>/output.log`. A job ID is `<command>-<UTC time>-<4 random hex>`, so two jobs started in the same second never share a folder, log or report.
   4. On `verify --export-dir`, verifies `export.json` exists and writes `wordpress-archive-<time>.tar.gz` atomically into `/var/lib/wp-migration/exports/` (removing the unpacked directory or keeping it clean per disk budget).
 - `wp-status` reconciles `latest/status.json` with `container.get_service("wordpress-migration").is_running()`:
   - Running service -> `running` + elapsed time + log tail.
   - Inactive service + `finished_at` set -> `succeeded` (`exit_code == 0`), `failed` (`exit_code != 0`), or `stopped` (if stopped via `wp-stop`).
   - Inactive service + `finished_at` null -> `interrupted` (pod restarted or OOMKilled mid-run; operator re-runs to resume via `.staging/progress.json` or PostgreSQL per-object commits). The result carries a `hint`, which blames the disk when under 2 GiB is free.
+- Pebble reports a job that ends within a second as a failed start (`ChangeError`). The charm treats that as success only when the runner recorded that job's outcome, and reports it. Otherwise the job never ran: the action fails and the credentials file is removed.
+- Snapshot names come from `workdir snapshots`, which does not measure the folder. Only `wp-status` runs `workdir summary`, which totals sizes, so starting a load or verify stays cheap on a 30 GB folder.
 - `wp-stop` calls `container.stop("wordpress-migration")`, updates `status.json` to `stopped`, and cleans up any leftover `/dev/shm` env file.
 
 *Alternative considered:* Synchronous `pebble.exec(...).wait_output()`. Rejected because a 20-hour run blocks the unit's Juju hook queue (freezing config/upgrade/relation events) and drops when the operator's JAAS client disconnects or times out.

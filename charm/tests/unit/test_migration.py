@@ -6,15 +6,24 @@
 import dataclasses
 import json
 import pathlib
+import re
+from datetime import datetime
+from unittest import mock
 
 import ops
 import pytest
 from ops import testing
 
+import migration
 from charm import SitesCmsCharm
 
 WORKDIR_TOOL = ("/bin/python3", "-m", "tools.wordpress_migration.workdir")
 SNAPSHOT = "20261209T120000Z-full"
+
+
+def snapshot_names(snapshots=()):
+    """Return what `workdir snapshots` prints."""
+    return json.dumps({"snapshots": list(snapshots)})
 
 
 def summary(snapshots=(), log_tail=(), free_bytes=10**10):
@@ -57,17 +66,22 @@ def migration_state(
     extra_execs=(),
     secrets=(),
     free_bytes=10**10,
+    with_summary=True,
 ) -> testing.State:
     """Return the ready state with the migration's container set up."""
     container = ready_state.get_container("django-app")
     execs = {
         *container.execs,
-        testing.Exec(
-            [*WORKDIR_TOOL, "summary"],
-            stdout=summary(snapshots, free_bytes=free_bytes),
-        ),
+        testing.Exec([*WORKDIR_TOOL, "snapshots"], stdout=snapshot_names(snapshots)),
         *extra_execs,
     }
+    if with_summary:
+        execs.add(
+            testing.Exec(
+                [*WORKDIR_TOOL, "summary"],
+                stdout=summary(snapshots, free_bytes=free_bytes),
+            )
+        )
     layers = dict(container.layers)
     statuses = dict(container.service_statuses)
     if running or has_job:
@@ -464,3 +478,96 @@ def test_status_has_no_hint_when_nothing_was_interrupted(context, ready_state, s
     context.run(context.on.action("wp-status"), migration_state(ready_state, shm))
 
     assert "hint" not in context.action_results
+
+
+def test_load_checks_snapshots_without_measuring_the_folder(context, ready_state, shm):
+    """Starting a load only lists snapshot names.
+
+    arrange: one snapshot; the `summary` command (which measures the folder) is
+        not available, so calling it would fail the action.
+    act: run wp-load.
+    assert: the load starts.
+    """
+    state = migration_state(ready_state, shm, snapshots=[SNAPSHOT], with_summary=False)
+
+    out = context.run(context.on.action("wp-load"), state)
+
+    assert " load " in migration_layer(out)["command"]
+
+
+def test_job_ids_differ_within_one_second():
+    """Two jobs started in the same second get different IDs.
+
+    arrange: the clock stands still.
+    act: make two IDs.
+    assert: they share a prefix and differ, and both have the documented shape.
+    """
+
+    class Frozen(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 14, 6, 0, 0, tzinfo=tz)
+
+    with mock.patch.object(migration, "datetime", Frozen):
+        first, second = migration.new_job_id("load"), migration.new_job_id("load")
+
+    assert first != second
+    for job_id in (first, second):
+        assert re.fullmatch(r"load-20261214T060000Z-[0-9a-f]{4}", job_id)
+
+
+def failed_start():
+    """Return the Pebble error for a service that failed to start."""
+    change = ops.pebble.Change.from_dict(
+        {
+            "id": "1",
+            "kind": "start",
+            "summary": "Start service",
+            "status": "Error",
+            "ready": True,
+            "spawn-time": "2026-12-14T06:00:00.0Z",
+            "err": "exited quickly",
+        }
+    )
+    return ops.pebble.ChangeError("cannot start service", change)
+
+
+def test_a_job_that_never_started_is_reported_as_a_failure(context, ready_state, shm, workdir):
+    """If Pebble cannot start the job and nothing was recorded, the action fails.
+
+    arrange: a credentials secret, and a Pebble that fails to start the job.
+    act: run wp-fetch.
+    assert: the action fails, and no credentials are left in /dev/shm.
+    """
+    secret = testing.Secret(
+        tracked_content={"username": "editor", "application-password": "x"},
+    )
+    state = migration_state(ready_state, shm, secrets=[secret])
+
+    with mock.patch.object(ops.Container, "start", side_effect=failed_start()):
+        with pytest.raises(testing.ActionFailed) as failure:
+            context.run(context.on.action("wp-fetch", params={"wp-credentials": secret.id}), state)
+
+    assert "cannot start service" in failure.value.message
+    assert not list(shm.iterdir())
+
+
+def test_a_job_that_ended_at_once_reports_how_it_ended(context, ready_state, shm, workdir):
+    """A quick failure the runner recorded is reported, not turned into an error.
+
+    arrange: the runner has recorded this job as failed, and Pebble calls the
+        start failed because the job ended within a second.
+    act: run wp-load.
+    assert: the action succeeds and reports the job's recorded state.
+    """
+    write_latest(workdir, {"job_id": "load-fixed", "state": "failed", "exit_code": 2})
+    state = migration_state(ready_state, shm, snapshots=[SNAPSHOT], has_job=True)
+
+    with (
+        mock.patch.object(migration, "new_job_id", return_value="load-fixed"),
+        mock.patch.object(ops.Container, "start", side_effect=failed_start()),
+    ):
+        context.run(context.on.action("wp-load"), state)
+
+    assert context.action_results["job-id"] == "load-fixed"
+    assert context.action_results["state"] == "failed"
