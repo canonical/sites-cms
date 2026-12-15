@@ -4,8 +4,7 @@ export
 MANAGE := uv run python sites_cms/manage.py
 # The WordPress migration tool. load and verify start Django, so the CMS
 # package goes on PYTHONPATH.
-WP := PYTHONPATH=sites_cms uv run --group wordpress-migration \
-	python -m tools.wordpress_migration
+WP := PYTHONPATH=sites_cms uv run python -m tools.wordpress_migration
 LOCAL_DB := postgresql://sites_cms:sites_cms@localhost:5434/sites_cms
 
 .DEFAULT_GOAL := help

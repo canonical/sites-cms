@@ -49,3 +49,20 @@ parts:
       - path: django
         owner: 584792
         group: 584792
+
+  # Standalone operator tool for Juju migration actions. Never imported by
+  # sites_cms/ or loaded by Gunicorn.
+  wordpress-migration-tool:
+    plugin: dump
+    source: tools
+    organize:
+      "*": django/tools/
+    stage:
+      - django/tools/__init__.py
+      - django/tools/wordpress_migration
+      - -django/tools/wordpress_migration/tests
+      - -django/tools/wordpress_migration/**/__pycache__
+      - -django/tools/__pycache__
+    permissions:
+      - owner: 584792
+        group: 584792

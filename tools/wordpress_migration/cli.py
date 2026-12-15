@@ -3,6 +3,7 @@
     python -m tools.wordpress_migration fetch --sample
     python -m tools.wordpress_migration load --dry-run
     python -m tools.wordpress_migration verify --export-dir <private dir>
+    python -m tools.wordpress_migration drop-schema --confirm <text>
 
 `load` and `verify` start Django with DJANGO_SETTINGS_MODULE, so they need
 the CMS package (`sites_cms/`) on PYTHONPATH. `fetch` does not use Django.
@@ -13,13 +14,16 @@ import json
 import logging
 import os
 import sys
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from tools.wordpress_migration.config import ConfigError, wordpress_config
 from tools.wordpress_migration.http import FetchError
 from tools.wordpress_migration.snapshot import (
     DEFAULT_ROOT,
+    MANIFEST,
     SnapshotError,
     latest_snapshot,
     open_snapshot,
@@ -66,6 +70,17 @@ def parser():
     )
     fetch.add_argument("--out", type=Path, default=DEFAULT_ROOT)
     fetch.add_argument("--env-file", type=Path, default=DEFAULT_ENV_FILE)
+    fetch.add_argument(
+        "--download-hosts",
+        help="Comma-separated approved upload/avatar hostnames to download "
+        "from (default: all approved hosts)",
+    )
+    fetch.add_argument(
+        "--skip-unreachable-hosts",
+        action="store_true",
+        help="Skip a host's remaining files after 3 in a row fail to "
+        "connect or time out. Never skips the WordPress API's own host",
+    )
 
     load = commands.add_parser(
         "load", help="Load a snapshot into the CMS database"
@@ -122,6 +137,16 @@ def parser():
     verify.add_argument(
         "--environment", help="Name of the target, e.g. production"
     )
+
+    drop = commands.add_parser(
+        "drop-schema",
+        help="Drop only the wordpress_migration tracking schema",
+    )
+    drop.add_argument(
+        "--confirm",
+        required=True,
+        help='Must equal "DROP wordpress_migration"',
+    )
     return root
 
 
@@ -162,18 +187,42 @@ def run_fetch(args):
         read_ids_file,
         since_last,
     )
-    from tools.wordpress_migration.http import Downloader
+    from tools.wordpress_migration.http import Downloader, approved_downloads
 
+    try:
+        approved = approved_downloads(
+            args.download_hosts.split(",")
+            if args.download_hosts is not None
+            else None
+        )
+    except ValueError as error:
+        raise ConfigError(str(error)) from error
     client = api_client(args.env_file)
     since = since_last(args.out) if args.since == "last" else args.since
     ids = read_ids_file(args.ids_file) if args.ids_file else None
     mode = "sample" if args.sample else "ids" if ids else "full"
     if since:
         mode = "since"
-    fetcher = Fetcher(client, Downloader(), args.out)
+    downloader = Downloader(
+        approved=approved,
+        skip_unreachable_hosts=args.skip_unreachable_hosts,
+        protected_hosts={urlsplit(client.origin).hostname},
+    )
+    fetcher = Fetcher(client, downloader, args.out)
     path = fetcher.run(mode, since=since, ids=ids, sample=args.sample)
     print(f"Snapshot complete: {path}")
+    print_missing_files(path)
     return 0
+
+
+def print_missing_files(snapshot_path):
+    """One line saying how many files were not downloaded, and why."""
+    manifest = json.loads((Path(snapshot_path) / MANIFEST).read_text())
+    missing = manifest.get("missing_files", [])
+    if missing:
+        reasons = Counter(item["reason"] for item in missing)
+        shown = ", ".join(f"{n} {why}" for why, n in reasons.most_common())
+        print(f"Files not downloaded: {len(missing)} ({shown})")
 
 
 def run_load(args):
@@ -243,13 +292,36 @@ def run_verify(args):
     return 0
 
 
+def run_drop_schema(args):
+    expected = "DROP wordpress_migration"
+    if args.confirm != expected:
+        raise ConfigError(f'--confirm must be "{expected}"')
+    setup_django()
+    from django.db import connection
+
+    from tools.wordpress_migration.store import drop_schema
+
+    existed = drop_schema(connection)
+    print(
+        "Dropped schema wordpress_migration."
+        if existed
+        else "Schema wordpress_migration did not exist."
+    )
+    return 0
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     logging.basicConfig(
         level=logging.DEBUG if args.verbose else logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s %(message)s",
     )
-    commands = {"fetch": run_fetch, "load": run_load, "verify": run_verify}
+    commands = {
+        "fetch": run_fetch,
+        "load": run_load,
+        "verify": run_verify,
+        "drop-schema": run_drop_schema,
+    }
     try:
         return commands[args.command](args)
     except (ConfigError, SnapshotError, FetchError, StoreError) as error:
