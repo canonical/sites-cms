@@ -116,9 +116,9 @@ django-tasks==0.12.0 \
     # via
     #   modelsearch
     #   wagtail
-django-treebeard==5.3.1 \
-    --hash=sha256:0f93f55fcb8b4acb09b6cfc2e93a9451b33db1ff14a22e2563f5bb555fcb9c4b \
-    --hash=sha256:9c3828f5c3130c57fb5c34412ba8ac9b6cefffe98757a284feb02e55776d1d25
+django-treebeard==7.1.0 \
+    --hash=sha256:113b51a61628ef1ef919154de55fcb48a89a8a5dc5ce08fcd98b5fbc1b662a65 \
+    --hash=sha256:9a82774e314c535b130bd279110573ff9d95ecca440fbcacafc4ccdaffe3d2fd
     # via wagtail
 djangorestframework==3.18.3 \
     --hash=sha256:446a9b352e7eff630421ab3f2328bd2401b109a9470afa4a31189994911ed030 \
